@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>VTuberモデルの制作手順と顔の作り方2種の違い</title>
+    <style>
+      /* ------------------------------------------------------------------
+         雛形のトークンを土台に、結論ボックス・比較表・番号リスト・注記だけ足す。
+         足した色は明色・暗色の両方に定義する。
+         ------------------------------------------------------------------ */
+      :root {
+        --bg: #fbfaf9;
+        --fg: #1c1a18;
+        --fg-muted: #6b645d;
+        --border: #e3dfdb;
+        --accent: #b4551f;
+        --code-bg: #f3f1ef;
+
+        --border-soft: #edeae7;
+        --accent-ink: #8c4218;
+        --accent-bg: #f8eee6;
+        --accent-line: #e4c3ad;
+
+        --font-body:
+          ui-sans-serif, system-ui, -apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP',
+          Meiryo, sans-serif;
+        --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+        --measure: 40rem;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #17161a;
+          --fg: #eceaf0;
+          --fg-muted: #a39fab;
+          --border: #322f38;
+          --accent: #e8925c;
+          --code-bg: #26252b;
+
+          --border-soft: #292730;
+          --accent-ink: #f2ae7e;
+          --accent-bg: #2e2117;
+          --accent-line: #5a3d29;
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background-color: var(--bg);
+        color: var(--fg);
+        font-family: var(--font-body);
+        line-height: 1.85;
+        font-size: 16px;
+        -webkit-font-smoothing: antialiased;
+      }
+      main {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 40px 24px 96px;
+      }
+
+      h1,
+      h2,
+      h3 {
+        line-height: 1.4;
+        letter-spacing: -0.01em;
+      }
+      h1 {
+        font-size: 1.75rem;
+        margin: 0 0 1.25rem;
+        text-wrap: balance;
+      }
+      .standfirst {
+        max-width: var(--measure);
+        color: var(--fg-muted);
+        font-size: 1.02rem;
+        margin: 0;
+      }
+      .rule {
+        height: 1px;
+        background: linear-gradient(to right, var(--accent) 0 3.5rem, var(--border) 3.5rem 100%);
+        margin-top: 2.5rem;
+      }
+      section {
+        margin-top: 3rem;
+      }
+      h2 {
+        font-size: 1.25rem;
+        margin: 2.5rem 0 0.75rem;
+        padding-bottom: 0.4rem;
+        border-bottom: 1px solid var(--border);
+      }
+      section > h2:first-child {
+        margin-top: 0;
+      }
+      h2 .lead {
+        display: block;
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        font-weight: 400;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--fg-muted);
+        margin-bottom: 0.4rem;
+      }
+      h3 {
+        font-size: 1rem;
+        margin: 2rem 0 0.5rem;
+      }
+      p {
+        max-width: var(--measure);
+        margin: 0 0 1.1rem;
+      }
+      code {
+        font-family: var(--font-mono);
+        font-size: 0.9em;
+        background: var(--code-bg);
+        padding: 0.15em 0.4em;
+        border-radius: 4px;
+        overflow-wrap: anywhere;
+      }
+      pre,
+      .scroll-x {
+        overflow-x: auto;
+        max-width: 100%;
+      }
+      pre {
+        background: var(--code-bg);
+        padding: 1rem;
+        border-radius: 8px;
+        line-height: 1.9;
+        font-size: 0.85rem;
+      }
+      pre code {
+        background: none;
+        padding: 0;
+        font-size: 1em;
+      }
+      .scroll-x {
+        margin: 1.4rem 0;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        min-width: 36rem;
+        font-size: 0.93rem;
+      }
+      table.wide {
+        min-width: 46rem;
+      }
+      th,
+      td {
+        border: 1px solid var(--border);
+        padding: 0.55rem 0.7rem;
+        text-align: left;
+        vertical-align: top;
+        line-height: 1.7;
+      }
+      th {
+        background: var(--code-bg);
+      }
+      tbody th {
+        font-weight: 700;
+      }
+      .ui {
+        display: block;
+        color: var(--fg-muted);
+        font-size: 0.88em;
+        line-height: 1.7;
+      }
+      figure {
+        margin: 1.5rem 0;
+      }
+      figcaption {
+        max-width: var(--measure);
+        color: var(--fg-muted);
+        font-size: 0.85rem;
+        margin-top: 0.5rem;
+      }
+      img,
+      svg {
+        max-width: 100%;
+        height: auto;
+      }
+
+      /* 結論そのもの */
+      .verdict {
+        margin: 1.5rem 0 0;
+        padding: 1.4rem 1.5rem;
+        background: var(--accent-bg);
+        border: 1px solid var(--accent-line);
+        border-radius: 10px;
+        color: var(--accent-ink);
+      }
+      .verdict .big {
+        display: block;
+        font-size: 1.1rem;
+        line-height: 1.6;
+        font-weight: 700;
+      }
+      .verdict ul {
+        margin: 0.8rem 0 0;
+        padding-left: 1.2rem;
+      }
+      .verdict li {
+        margin-bottom: 0.3rem;
+      }
+
+      /* 番号付き手順。記号は absolute で置き、li 本体を grid にしない */
+      ol.steps {
+        max-width: var(--measure);
+        list-style: none;
+        margin: 1.2rem 0;
+        padding: 0;
+        counter-reset: step;
+      }
+      ol.steps > li {
+        counter-increment: step;
+        position: relative;
+        padding-left: calc(1.7rem + 0.9rem);
+        margin-bottom: 0.9rem;
+        line-height: 1.75;
+      }
+      ol.steps > li::before {
+        content: counter(step);
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1.7rem;
+        height: 1.7rem;
+        border-radius: 50%;
+        background: var(--code-bg);
+        border: 1px solid var(--border);
+        text-align: center;
+        line-height: 1.7rem;
+        font-size: 0.85rem;
+        font-weight: 700;
+        color: var(--accent-ink);
+      }
+
+      ul.ticks {
+        max-width: var(--measure);
+        list-style: none;
+        margin: 1.2rem 0;
+        padding: 0;
+      }
+      ul.ticks > li {
+        position: relative;
+        padding-left: 1.1rem;
+        margin-bottom: 0.9rem;
+        line-height: 1.75;
+      }
+      ul.ticks > li::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 0.85em;
+        width: 6px;
+        height: 1px;
+        background: var(--fg-muted);
+      }
+      ul.ticks > li p {
+        margin: 0.2rem 0 0;
+        max-width: none;
+        font-size: 0.93rem;
+        color: var(--fg-muted);
+      }
+
+      .note {
+        max-width: var(--measure);
+        margin: 1.4rem 0;
+        padding: 0.9rem 1.1rem;
+        background: var(--code-bg);
+        border: 1px solid var(--border-soft);
+        border-radius: 8px;
+        font-size: 0.93rem;
+      }
+      .note p {
+        margin: 0;
+        max-width: none;
+      }
+      .note p + p {
+        margin-top: 0.6rem;
+      }
+
+      @media (max-width: 640px) {
+        main {
+          padding: 32px 16px 80px;
+        }
+        .verdict {
+          padding: 1.15rem 1.2rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>VTuberモデルの制作手順と顔の作り方2種の違い</h1>
+        <p class="standfirst">
+          前提：キャラクターの絵と前・横・後ろの三面図がある状態。顔の作り方として「UV球からパーツを作る」方法と「粘土のように形を作ってから面を張り直す」方法の2つがあるが、<strong>最終的な出来にはほぼ差がない</strong>。差が出るのは工程数とやりやすさの方。
+        </p>
+      </header>
+
+      <div class="rule"></div>
+
+      <div class="verdict">
+        <span class="big"
+          >結論：アニメ調VTuberなら、最初から面を組む「ポリゴンモデリング」の方が簡単で向いている。</span
+        >
+        <ul>
+          <li>
+            どちらで作っても最後は同じ「動かせる低ポリメッシュ」になる。<strong>出来上がりに本質的な差はない</strong>
+          </li>
+          <li>
+            「粘土方式（スカルプト＋リトポロジー）」は、作った粘土の上に低ポリの面を張り直す工程が丸ごと1つ増える
+          </li>
+          <li>
+            アニメ調の顔は凹凸が少なく、ほぼ「トゥーンの陰と輪郭線」で見せる。面の流れが陰の出方を直接決めるため、最初から面を管理できるポリゴンモデリングの方が有利
+          </li>
+        </ul>
+      </div>
+
+      <section>
+        <h2><span class="lead">Compare</span>2つの作り方の正体</h2>
+        <div class="scroll-x">
+          <table class="wide">
+            <thead>
+              <tr>
+                <th scope="col">項目</th>
+                <th scope="col">ポリゴンモデリング（本のやり方）</th>
+                <th scope="col">スカルプト＋リトポロジー（粘土方式）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">流れ</th>
+                <td>UV球や立方体・平面から頂点を動かして形を作る</td>
+                <td>スカルプトで粘土のように形を作り、その上に低ポリの面を張り直す</td>
+              </tr>
+              <tr>
+                <th scope="row">最終データ</th>
+                <td>最初から低ポリのきれいなメッシュ</td>
+                <td>張り直した低ポリのメッシュ（粘土は捨てる）</td>
+              </tr>
+              <tr>
+                <th scope="row">得意</th>
+                <td>アニメ調・デフォルメ・はっきりした面の顔</td>
+                <td>リアル寄り・筋肉や微妙な起伏が多い形</td>
+              </tr>
+              <tr>
+                <th scope="row">工程数</th>
+                <td>少ない</td>
+                <td>多い（スカルプト＋リトポ＋ベイク）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section>
+        <h2><span class="lead">Why</span>どちらが簡単か</h2>
+        <ul class="ticks">
+          <li>
+            <strong>アニメ調・三面図あり → ポリゴンモデリングが簡単</strong>
+            <p>下絵に合わせて頂点を置いていくだけで、そのままトポロジーも決まる。本で学んだ方法でそのまま進めてよい</p>
+          </li>
+          <li>
+            <strong>粘土方式が向くのはリアル系</strong>
+            <p>
+              リアル系の細かい凹凸はノーマルマップに焼き込んで再現するのが前提。アニメ調では細かい起伏が活きにくく、リトポロジーという1工程が純粋な手間になる
+            </p>
+          </li>
+          <li>
+            <strong>顔は「UV球から」より「平面1枚から」が主流</strong>
+            <p>
+              目の周り・口の周りのループを平面1枚から作って広げていく方法の方が、表情用のループ（同心円）を作りやすい
+            </p>
+          </li>
+        </ul>
+      </section>
+
+      <section>
+        <h2><span class="lead">Workflow</span>VTuberモデルの制作手順（三面図ありの前提）</h2>
+        <ol class="steps">
+          <li>
+            <strong>下絵の配置：</strong>前・横・後ろの画像を正投影ビューに配置（参照画像／エンプティ）。目の高さ・あごの位置などを各ビューで揃える
+          </li>
+          <li>
+            <strong>顔・頭：</strong>ミラーモディファイアで半分だけ作る。目と口の周りを同心円ループにし、まぶた・口は閉じた状態で作る
+          </li>
+          <li>
+            <strong>体：</strong>Aポーズで作る。関節に3本ループを入れる（人体モデリングのトポロジーを参照）
+          </li>
+          <li><strong>髪：</strong>房ごとに別パーツ（カーブや板ポリ・筒）で作るのが一般的</li>
+          <li><strong>服・小物：</strong>体のメッシュを複製して押し出す方法が楽</li>
+          <li>
+            <strong>目・眉・口の中：</strong>目は白目・瞳・ハイライトを別パーツやテクスチャで。口の中（歯・舌）も作る
+          </li>
+          <li>
+            <strong>UV展開とテクスチャ：</strong>アニメ調ならベタ塗り＋影色のテクスチャ。シェーダーはトゥーン（<code>MToon</code>）
+          </li>
+          <li>
+            <strong>ボーン（リグ）：</strong>VRMのヒューマノイド規格に合うボーン構成にして、ウェイトを塗る
+          </li>
+          <li>
+            <strong>表情（シェイプキー）：</strong>まばたき、喜怒哀楽、口の形「あ・い・う・え・お」が最低限。iPhoneでの細かいトラッキングを使うなら ARKit の52種（パーフェクトシンク）
+          </li>
+          <li><strong>揺れもの：</strong>髪・スカートなどにスプリングボーン</li>
+          <li>
+            <strong>VRM書き出し：</strong>Blender用「VRM Add-on for Blender」で設定して <code>.vrm</code> に出力
+          </li>
+          <li>
+            <strong>動作確認：</strong>VSeeFace / Warudo / VNyan などに読み込んで、表情・腕の動き・揺れを確認し、崩れる箇所を修正
+          </li>
+        </ol>
+      </section>
+
+      <section>
+        <h2><span class="lead">Note</span>補足・注意点</h2>
+        <ul class="ticks">
+          <li>
+            <strong>最初は表情・揺れものを最小限にして一度最後まで通す</strong>
+            <p>
+              VRM出力・配信ソフトでの確認まで一度通すと、どこで何が必要かが分かる
+            </p>
+          </li>
+          <li>
+            <strong>体型や服の作り込みにこだわらないなら VRoid Studio も選択肢</strong>
+            <p>VRoid Studioでベースを作ってBlenderで修正するという進め方もできる</p>
+          </li>
+        </ul>
+      </section>
+
+      <section>
+        <h2><span class="lead">See also</span>関連</h2>
+        <ul class="ticks">
+          <li><strong>人体モデリングのトポロジー（変形に強い頂点配置）</strong></li>
+          <li><strong>下絵に合わせて頂点を動かすコツ（正面と横の往復をなくす）</strong></li>
+        </ul>
+      </section>
+    </main>
+  </body>
+</html>

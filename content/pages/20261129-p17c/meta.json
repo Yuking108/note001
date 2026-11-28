@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 2,
+  "id": "20261129-p17c",
+  "title": "VTuberモデルの制作手順と顔の作り方2種の違い",
+  "summary": "UV球から組む「ポリゴンモデリング」と粘土のように作って面を張り直す「スカルプト＋リトポロジー」は、最終的な出来に本質的な差はない。アニメ調で三面図がある場合は面の流れが陰の出方を決めるため、最初から面を管理できるポリゴンモデリングの方が簡単で向いており、下絵配置からVRM書き出しまでの制作手順全体も併記する。",
+  "mainLabel": "Blender/モデリング",
+  "subLabels": [
+    "Blender/Q&A",
+    "Blender/アニメーションとリギング",
+    "Blender/レンダリング"
+  ],
+  "createdAt": "2026-11-29",
+  "updatedAt": "2026-11-29",
+  "visibility": "private",
+  "links": [],
+  "source": {
+    "kind": "claude-code",
+    "file": "Q&A/Q&A_VTuberモデルの制作手順と顔の作り方2種の違い.md",
+    "note": "docs/Q&A/Q&A_VTuberモデルの制作手順と顔の作り方2種の違い.md を夜間取り込みでページ化したもの"
+  }
+}
