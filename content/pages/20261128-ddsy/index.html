@@ -1,0 +1,757 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>クリースとシャープの違い（形を変える／陰影を変える）</title>
+    <style>
+      /* ------------------------------------------------------------------
+         雛形のトークンを土台に、結論ボックス・引用・注記・辺の表示色だけ足す。
+         足した色は明色・暗色の両方に定義する。
+         ------------------------------------------------------------------ */
+      /* 明色パレット（既定） */
+      :root {
+        --bg: #fbfaf9;
+        --fg: #1c1a18;
+        --fg-muted: #6b645d;
+        --border: #e3dfdb;
+        --accent: #b4551f;
+        --code-bg: #f3f1ef;
+
+        --border-soft: #edeae7;
+        --accent-ink: #8c4218;
+        --accent-bg: #f8eee6;
+        --accent-line: #e4c3ad;
+
+        --bad-ink: #9a3328;
+        --good-ink: #2f6b46;
+
+        /* Blender の辺の表示色（クリース＝紫・マゼンタ／シャープ＝シアン） */
+        --crease-ink: #8e3ba0;
+        --sharp-ink: #1a7792;
+
+        --font-body:
+          ui-sans-serif, system-ui, -apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP',
+          Meiryo, sans-serif;
+        --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+        --measure: 40rem;
+      }
+      /* 暗色パレット：色の定義をここだけに置かない（既定は必ず :root に持つ） */
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #17161a;
+          --fg: #eceaf0;
+          --fg-muted: #a39fab;
+          --border: #322f38;
+          --accent: #e8925c;
+          --code-bg: #26252b;
+
+          --border-soft: #292730;
+          --accent-ink: #f2ae7e;
+          --accent-bg: #2e2117;
+          --accent-line: #5a3d29;
+
+          --bad-ink: #f0918a;
+          --good-ink: #88c9a3;
+
+          --crease-ink: #d79ae8;
+          --sharp-ink: #7fcfe4;
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        /* 透明にすると iframe 越しに親の色が透けるため、必ず不透明で塗る */
+        background-color: var(--bg);
+        color: var(--fg);
+        font-family: var(--font-body);
+        line-height: 1.85;
+        font-size: 16px;
+        -webkit-font-smoothing: antialiased;
+      }
+      main {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 40px 24px 96px;
+      }
+
+      h1,
+      h2,
+      h3 {
+        line-height: 1.4;
+        letter-spacing: -0.01em;
+      }
+      h1 {
+        font-size: 1.75rem;
+        margin: 0 0 1.25rem;
+        text-wrap: balance;
+      }
+      .standfirst {
+        max-width: var(--measure);
+        color: var(--fg-muted);
+        font-size: 1.02rem;
+        margin: 0;
+      }
+      .rule {
+        height: 1px;
+        background: linear-gradient(to right, var(--accent) 0 3.5rem, var(--border) 3.5rem 100%);
+        margin-top: 2.5rem;
+      }
+      section {
+        margin-top: 3rem;
+      }
+      h2 {
+        font-size: 1.25rem;
+        margin: 2.5rem 0 0.75rem;
+        padding-bottom: 0.4rem;
+        border-bottom: 1px solid var(--border);
+      }
+      section > h2:first-child {
+        margin-top: 0;
+      }
+      h2 .lead {
+        display: block;
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        font-weight: 400;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--fg-muted);
+        margin-bottom: 0.4rem;
+      }
+      h3 {
+        font-size: 1rem;
+        margin: 2rem 0 0.5rem;
+      }
+      p {
+        max-width: var(--measure);
+        margin: 0 0 1.1rem;
+      }
+      code {
+        font-family: var(--font-mono);
+        font-size: 0.9em;
+        background: var(--code-bg);
+        padding: 0.15em 0.4em;
+        border-radius: 4px;
+        /* 長いパスや URL でも折り返す。1語のために文書全体が横に伸びるのを防ぐ */
+        overflow-wrap: anywhere;
+      }
+      /* 広い要素はそれぞれの内側でスクロールさせ、文書本体は横に伸ばさない */
+      pre,
+      .scroll-x {
+        overflow-x: auto;
+        max-width: 100%;
+      }
+      pre {
+        background: var(--code-bg);
+        padding: 1rem;
+        border-radius: 8px;
+        line-height: 1.9;
+        font-size: 0.85rem;
+      }
+      pre code {
+        background: none;
+        padding: 0;
+        font-size: 1em;
+      }
+      .scroll-x {
+        margin: 1.4rem 0;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        /* 日本語の本文が入る表。これより狭いと1列が数文字まで潰れて縦書きのように読めなくなる。
+           はみ出す分は .scroll-x の内側で横スクロールさせる */
+        min-width: 36rem;
+        font-size: 0.93rem;
+      }
+      /* 列が多い／セルが長い表はさらに広く取る */
+      table.wide {
+        min-width: 46rem;
+      }
+      th,
+      td {
+        border: 1px solid var(--border);
+        padding: 0.55rem 0.7rem;
+        text-align: left;
+        vertical-align: top;
+        line-height: 1.7;
+      }
+      th {
+        background: var(--code-bg);
+      }
+      tbody th {
+        font-weight: 700;
+      }
+      /* セル・リスト項目の補足。表の中だけでなく li の中でも使う */
+      .ui {
+        display: block;
+        color: var(--fg-muted);
+        font-size: 0.88em;
+        line-height: 1.7;
+      }
+      .ok {
+        color: var(--good-ink);
+        font-weight: 700;
+      }
+      .ng {
+        color: var(--bad-ink);
+        font-weight: 700;
+      }
+      /* 辺の表示色。見出し語と一緒に小さく置く */
+      .swatch {
+        display: inline-block;
+        width: 0.7em;
+        height: 0.7em;
+        margin-right: 0.35em;
+        border: 1px solid var(--border);
+        border-radius: 2px;
+      }
+      .swatch.crease {
+        background: var(--crease-ink);
+      }
+      .swatch.sharp {
+        background: var(--sharp-ink);
+      }
+      figure {
+        margin: 1.5rem 0;
+      }
+      figcaption {
+        max-width: var(--measure);
+        color: var(--fg-muted);
+        font-size: 0.85rem;
+        margin-top: 0.5rem;
+      }
+      img,
+      svg {
+        max-width: 100%;
+        height: auto;
+      }
+
+      /* 結論そのもの。ここだけ大きく置く */
+      .verdict {
+        margin: 1.5rem 0 0;
+        padding: 1.4rem 1.5rem;
+        background: var(--accent-bg);
+        border: 1px solid var(--accent-line);
+        border-radius: 10px;
+        color: var(--accent-ink);
+      }
+      .verdict .big {
+        display: block;
+        font-size: 1.2rem;
+        line-height: 1.6;
+        font-weight: 700;
+      }
+      .verdict p {
+        margin: 0.6rem 0 0;
+        max-width: none;
+        font-size: 0.95rem;
+      }
+
+      ul.ticks {
+        max-width: var(--measure);
+        list-style: none;
+        margin: 1.2rem 0;
+        padding: 0;
+      }
+      ul.ticks > li {
+        position: relative;
+        padding-left: 1.1rem;
+        margin-bottom: 0.9rem;
+        line-height: 1.75;
+      }
+      ul.ticks > li::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 0.85em;
+        width: 6px;
+        height: 1px;
+        background: var(--fg-muted);
+      }
+      ul.ticks > li p {
+        margin: 0.2rem 0 0;
+        max-width: none;
+        font-size: 0.93rem;
+        color: var(--fg-muted);
+      }
+
+      /* ✕ / ○ の並び。記号は absolute で置く（li を grid にしない） */
+      ul.marks {
+        max-width: var(--measure);
+        list-style: none;
+        margin: 1.2rem 0;
+        padding: 0;
+      }
+      ul.marks > li {
+        position: relative;
+        padding-left: 1.9rem;
+        margin-bottom: 0.7rem;
+        line-height: 1.8;
+      }
+      ul.marks > li::before {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1.3rem;
+        text-align: center;
+        font-weight: 700;
+      }
+      ul.marks > li.bad::before {
+        content: '✕';
+        color: var(--bad-ink);
+      }
+      ul.marks > li.good::before {
+        content: '○';
+        color: var(--good-ink);
+      }
+
+      .note {
+        max-width: var(--measure);
+        margin: 1.4rem 0;
+        padding: 0.9rem 1.1rem;
+        background: var(--code-bg);
+        border: 1px solid var(--border-soft);
+        border-radius: 8px;
+        font-size: 0.93rem;
+      }
+      .note p {
+        margin: 0;
+        max-width: none;
+      }
+      .note p + p {
+        margin-top: 0.6rem;
+      }
+
+      /* マニュアルの原文・覚えておくこと */
+      blockquote.manual {
+        max-width: var(--measure);
+        margin: 1.4rem 0;
+        padding: 0 0 0 1.1rem;
+        border-left: 2px solid var(--accent-line);
+        color: var(--fg-muted);
+        font-size: 0.93rem;
+      }
+      blockquote.manual p {
+        margin: 0;
+        max-width: none;
+      }
+      blockquote.manual p + p {
+        margin-top: 0.6rem;
+      }
+      blockquote.manual strong {
+        color: var(--fg);
+      }
+
+      .source {
+        max-width: var(--measure);
+        color: var(--fg-muted);
+        font-size: 0.85rem;
+        margin: 1.5rem 0 0;
+      }
+
+      @media (max-width: 640px) {
+        main {
+          padding: 32px 16px 80px;
+        }
+        .verdict {
+          padding: 1.15rem 1.2rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>クリースとシャープの違い（形を変える／陰影を変える）</h1>
+        <p class="standfirst">
+          どちらも「角を立てる」機能のように見えるが、<strong>触っている対象が違う</strong>。クリースは形そのもの、シャープは陰影だけ。袖口のように「布の縁がピシッと立ってほしい」部分で<strong>両方かける</strong>のは、形と陰影を別々に担保しているから。
+        </p>
+      </header>
+
+      <div class="rule"></div>
+
+      <div class="verdict">
+        <span class="big"
+          >クリース ＝ <strong>形（ジオメトリ）を変える</strong>。シャープ ＝
+          <strong>陰影（シェーディング）だけを変える。形は一切変わらない。</strong></span
+        >
+        <p>
+          形を尖らせたいなら <code>Shift+E</code> のクリース（ただしサブディビジョンサーフェスがある場合のみ効く）。陰影をくっきり割りたいなら
+          <code>Ctrl+E</code> > シャープをマーク。<strong>両方くっきりさせたいなら両方かける</strong>のが定石。
+        </p>
+      </div>
+
+      <section>
+        <h2><span class="lead">Compare</span>比較</h2>
+        <div class="scroll-x">
+          <table class="wide">
+            <thead>
+              <tr>
+                <th scope="col"></th>
+                <th scope="col"><span class="swatch crease"></span>クリース</th>
+                <th scope="col"><span class="swatch sharp"></span>シャープ</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">変えるもの</th>
+                <td><strong>形（ジオメトリ）</strong></td>
+                <td><strong>陰影（シェーディング）だけ</strong></td>
+              </tr>
+              <tr>
+                <th scope="row">シルエット</th>
+                <td><strong>変わる</strong></td>
+                <td>変わらない</td>
+              </tr>
+              <tr>
+                <th scope="row">効く相手</th>
+                <td>サブディビジョンサーフェスのみ</td>
+                <td>スムーズシェード／辺分離／FBX・OBJ 書き出し</td>
+              </tr>
+              <tr>
+                <th scope="row">値</th>
+                <td><strong>0〜1 の連続値</strong></td>
+                <td>オン／オフ</td>
+              </tr>
+              <tr>
+                <th scope="row">設定</th>
+                <td><code>Shift+E</code></td>
+                <td><code>Ctrl+E</code> > シャープをマーク</td>
+              </tr>
+              <tr>
+                <th scope="row">解除</th>
+                <td>
+                  <code>Shift+E</code> → <code>-1</code>
+                  <span class="ui">サイドバーの変形パネルで 0 にしてもよい</span>
+                </td>
+                <td>辺 > シャープをクリア</td>
+              </tr>
+              <tr>
+                <th scope="row">表示色</th>
+                <td>紫・マゼンタ</td>
+                <td>シアン（水色）</td>
+              </tr>
+              <tr>
+                <th scope="row">サブディビジョンが無いと</th>
+                <td><span class="ng">何も起きない</span></td>
+                <td>効く（陰影は変わる）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="note">
+          <p>
+            <strong>見分け方：輪郭（シルエット）を見る。</strong>形が変わっていればクリース、陰影だけが変わっていればシャープ。
+          </p>
+        </div>
+      </section>
+
+      <section>
+        <h2><span class="lead">Crease</span>クリースは「角を立てるスイッチ」ではない</h2>
+        <blockquote class="manual">
+          <p>
+            <strong>ウェイト付き辺クリース</strong>：値が高いほど辺が「強く」なり、<strong>サブディビジョンサーフェスの平滑化の影響に抵抗する</strong>。
+          </p>
+          <p>
+            <strong>辺クリース（<code>Shift+E</code>）</strong>：選択した辺のクリース量をインタラクティブに変更する。<strong>正または負の数値を入力して現在の値に加算</strong>することもできる。
+          </p>
+          <p>
+            サブディビジョンサーフェスモディファイアの <strong>クリースを使用</strong>：辺に保存されたウェイト付き辺クリースの値を使って、どれだけ滑らかにするかを制御する。
+          </p>
+        </blockquote>
+        <p>
+          「クリースがかかっている部分だけ角が立つ」という理解は<strong>値が 1 のときの話</strong>。正確には
+          <strong>「丸めようとする力に、どれだけ抵抗するか」の重み（0〜1 の連続値）</strong>で、スイッチではなく<strong>ダイヤル</strong>。
+          中間値を使えば「ちょっとだけ丸い角」が作れる。
+        </p>
+        <figure>
+          <svg
+            viewBox="0 0 600 210"
+            role="img"
+            aria-label="クリース値による角の丸みの違いの図。値 0.0 では抵抗がゼロで大きく丸くなり、0.5 では半分だけ抵抗してゆるい丸みが残り、1.0 では完全に抵抗してカチッと角が立つ"
+          >
+            <g
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              stroke-linecap="round"
+            >
+              <path d="M40,160 V100 Q40,60 80,60 H130" />
+              <path d="M240,160 V78 Q240,60 258,60 H330" />
+              <path d="M440,160 V60 H530" />
+            </g>
+            <g
+              fill="currentColor"
+              font-family="ui-sans-serif, system-ui, sans-serif"
+              font-size="14"
+            >
+              <text x="40" y="190" font-weight="700">0.0</text>
+              <text x="78" y="190" font-size="12.5" opacity="0.8">抵抗ゼロ。普通に丸くなる</text>
+              <text x="240" y="190" font-weight="700">0.5</text>
+              <text x="278" y="190" font-size="12.5" opacity="0.8">ゆるい丸みが残る</text>
+              <text x="440" y="190" font-weight="700">1.0</text>
+              <text x="478" y="190" font-size="12.5" opacity="0.8">カチッと角が立つ</text>
+            </g>
+          </svg>
+          <figcaption>
+            クリース値は「丸める力に抵抗させるダイヤル」。0 と 1 の間に意味がある。
+          </figcaption>
+        </figure>
+
+        <h3>重要な性質</h3>
+        <div class="scroll-x">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">性質</th>
+                <th scope="col">内容</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">効く相手</th>
+                <td>
+                  <strong>サブディビジョンサーフェスのみ</strong>
+                  <span class="ui">モディファイアが無ければ何も起きない</span>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">形が変わる</th>
+                <td><strong>シルエット（輪郭）が変わる</strong>。レンダリングでも形として出る</td>
+              </tr>
+              <tr>
+                <th scope="row">無効化できる</th>
+                <td>
+                  モディファイアの詳細設定 > <strong>クリースを使用</strong> をオフにすると全部無視される
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="note">
+          <p>
+            <strong>中間値のクリースが思ったとおりに効かないときは、モディファイアの「品質（Quality）」を上げる。</strong>
+          </p>
+          <p>
+            マニュアル記載：品質の値は「辺クリースの精度に影響する。より高い品質値を使うと、より広い範囲のクリース値が正確に機能する」。
+          </p>
+        </div>
+      </section>
+
+      <section>
+        <h2><span class="lead">Sharp</span>シャープは法線を分断しているだけ</h2>
+        <blockquote class="manual">
+          <p><strong>シャープをマーク／クリア</strong>：選択した辺をシャープとして設定／解除する。</p>
+          <p>
+            シャープな辺は、<strong>スムーズシェードされたメッシュで、そこだけハードエッジを表示させる</strong>／辺分離（Edge
+            Split）モディファイアがどの辺に作用するかを制御する／<strong>FBX や OBJ に「スムージンググループ」としてエクスポートされる</strong>。<code>sharp_edge</code>
+            属性に保存される。
+          </p>
+        </blockquote>
+        <p>
+          やっているのは<strong>法線（面の向きの情報）の分断だけ。頂点の位置は1ミリも動かない。</strong>
+          スムーズシェードは隣り合う面の法線を平均してなめらかに見せる仕組みなので、そこで連続を切れば陰影がパキッと割れる。形は同じまま。
+        </p>
+        <figure>
+          <svg
+            viewBox="0 0 600 230"
+            role="img"
+            aria-label="同じ角の断面を2つ並べた図。左はスムーズシェードのままで、角の頂点では隣り合う面の法線が平均され、斜め方向の1本の法線になって陰影がなめらかに繋がる。右はシャープをマークした状態で、角の頂点で法線が上向きと右向きの2本に分断され陰影が割れるが、角の形そのものは左右で同じ"
+          >
+            <g
+              fill="currentColor"
+              font-family="ui-sans-serif, system-ui, sans-serif"
+              font-size="14"
+            >
+              <text x="20" y="22" font-weight="700">スムーズシェードのまま</text>
+              <text x="330" y="22" font-weight="700">シャープをマーク</text>
+
+              <!-- 左：法線が連続（平均される） -->
+              <g stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round">
+                <path d="M40,80 H140 V180" />
+              </g>
+              <g stroke="currentColor" stroke-width="1.6" fill="none" opacity="0.75">
+                <path d="M90,80 V48" />
+                <path d="M84,54 L90,46 L96,54" />
+                <path d="M140,130 H172" />
+                <path d="M166,124 L174,130 L166,136" />
+              </g>
+              <g stroke="currentColor" stroke-width="2" fill="none">
+                <path d="M140,80 L170,50" />
+                <path d="M163,49 L171,49 L171,57" />
+              </g>
+              <text x="150" y="105" font-size="12.5" opacity="0.85">平均された1本</text>
+              <text x="20" y="208" font-size="13">法線が連続</text>
+              <text x="20" y="226" font-size="12.5" opacity="0.8">→ 陰影がなめらかに繋がる</text>
+
+              <!-- 右：法線が分断 -->
+              <g stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round">
+                <path d="M350,80 H450 V180" />
+              </g>
+              <g stroke="currentColor" stroke-width="1.6" fill="none" opacity="0.75">
+                <path d="M400,80 V48" />
+                <path d="M394,54 L400,46 L406,54" />
+                <path d="M450,130 H482" />
+                <path d="M476,124 L484,130 L476,136" />
+              </g>
+              <g stroke="currentColor" stroke-width="2" fill="none">
+                <path d="M446,80 V48" />
+                <path d="M440,54 L446,46 L452,54" />
+                <path d="M450,84 H482" />
+                <path d="M476,78 L484,84 L476,90" />
+              </g>
+              <text x="458" y="108" font-size="12.5" opacity="0.85">2本に割れる</text>
+              <text x="330" y="208" font-size="13">法線が分断</text>
+              <text x="330" y="226" font-size="12.5" opacity="0.8">→ 陰影がパキッと割れる（形は同じ）</text>
+            </g>
+          </svg>
+          <figcaption>
+            左右で<strong>角の形はまったく同じ</strong>。変わっているのは法線＝陰影の計算だけ。
+          </figcaption>
+        </figure>
+        <div class="scroll-x">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">性質</th>
+                <th scope="col">内容</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">効く相手</th>
+                <td>
+                  <strong>スムーズシェードされたメッシュ</strong>
+                  <span class="ui">フラットシェードでは元から全部ハードなので無意味</span>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">形は変わらない</th>
+                <td><strong>シルエットは一切変化しない</strong></td>
+              </tr>
+              <tr>
+                <th scope="row">値</th>
+                <td>オン／オフのみ（中間値は無い）</td>
+              </tr>
+              <tr>
+                <th scope="row">設定</th>
+                <td>辺メニュー（<code>Ctrl+E</code>）> シャープをマーク</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section>
+        <h2><span class="lead">Why both</span>なぜ両方やるのか</h2>
+        <ul class="marks">
+          <li class="bad">
+            クリース 1.0 だけ
+            <span class="ui"
+              >形は確かに尖る。でもスムーズシェードは頂点法線を平均するので、陰影が滑らかに繋がって「思ったほどパキッとしない」</span
+            >
+          </li>
+          <li class="good">
+            クリース 1.0 ＋ シャープ
+            <span class="ui">法線が分断され、陰影もくっきり割れる。形も陰影も、両方くっきりしたエッジになる</span>
+          </li>
+        </ul>
+        <p>
+          <strong>「形はクリース、見え方はシャープ」で役割分担している。</strong>
+          袖口のように「布の縁がピシッと立ってほしい」部分では、両方かけるのが定石。
+        </p>
+      </section>
+
+      <section>
+        <h2><span class="lead">Rejected</span>保留：辺分離（Edge Split）モディファイア</h2>
+        <p>
+          シャープの説明に必ず出てくるが、<strong>今は基本的に不要</strong>。<strong>シャープをマークするだけで、辺分離を入れなくてもスムーズシェードに効く。</strong>
+        </p>
+        <blockquote class="manual">
+          <p>
+            辺分離モディファイアは「メッシュ内の辺を<strong>分割・複製し</strong>、その辺の周りの面同士の『リンク』を断つ」。辺を分割すると、その辺での頂点法線の生成に影響し、辺がシャープに見えるようになる。<strong>シャープな辺</strong>オプション：有効にすると、シャープとしてマークされた辺が分割される。
+          </p>
+          <p>
+            ただしマニュアルに明確な注意書きがある：「このモディファイアは<strong>主に歴史的／互換性の理由で残されている</strong>。<strong>シェーディングでできることはすべて、今はカスタム法線で実現できる</strong>（それ以上のことも）。<strong>トポロジーの変更が本当に必要でない限り、新規プロジェクトでの使用は推奨されない</strong>」。
+          </p>
+        </blockquote>
+        <p>選ぶ条件は「トポロジーの変更が本当に必要なとき」だけ。陰影が目的なら候補から外して良い。</p>
+      </section>
+
+      <section>
+        <h2><span class="lead">Trap</span>よくあるつまずき</h2>
+        <div class="scroll-x">
+          <table class="wide">
+            <thead>
+              <tr>
+                <th scope="col">症状</th>
+                <th scope="col">原因</th>
+                <th scope="col">対処</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">クリースをかけても何も変わらない</th>
+                <td>サブディビジョンサーフェスが無い／クリースを使用がオフ</td>
+                <td>モディファイアを確認</td>
+              </tr>
+              <tr>
+                <th scope="row">シャープをマークしても変わらない</th>
+                <td><strong>フラットシェード</strong>になっている</td>
+                <td>スムーズシェードをかける</td>
+              </tr>
+              <tr>
+                <th scope="row">中間のクリース値が効かない</th>
+                <td>モディファイアの<strong>品質</strong>が低い</td>
+                <td>品質を上げる</td>
+              </tr>
+              <tr>
+                <th scope="row">意図しない所が尖る</th>
+                <td>昔つけたクリースが残っている</td>
+                <td>
+                  <code>Shift+E</code> → <code>-1</code>
+                  <span class="ui">オーバーレイ > クリースで表示確認</span>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">辺の色で区別がつかない</th>
+                <td>—</td>
+                <td>
+                  <span class="swatch crease"></span>紫＝クリース ／
+                  <span class="swatch sharp"></span>シアン＝シャープ
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section>
+        <h2><span class="lead">See also</span>関連</h2>
+        <ul class="ticks">
+          <li>
+            <strong>シェーディングの種類と自動スムーズシェード</strong>
+            <p>スムーズシェードの仕組み。</p>
+          </li>
+          <li><strong>サブディビジョンを後から足して整える理由</strong></li>
+          <li>
+            <strong>辺を削除したあとに残る緑の線</strong>
+            <p>エッジマークの色一覧。</p>
+          </li>
+          <li>
+            <strong>ループカットで角のシャープさを制御する</strong>
+            <p>辺を足して角を立てる別解。</p>
+          </li>
+        </ul>
+        <p class="source">
+          出典：Blender 公式マニュアル（ウェイト付き辺クリース・辺クリース・サブディビジョンサーフェスの「クリースを使用」と品質・シャープをマーク／クリア・辺分離モディファイア）、および書籍 Step 02（袖の辺にクリースとシャープを両方適用する手順）
+        </p>
+      </section>
+    </main>
+  </body>
+</html>
