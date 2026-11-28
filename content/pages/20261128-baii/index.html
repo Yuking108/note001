@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>サブディビジョンを「後から」足して整える理由（ループカット→溶解の流れ）</title>
+    <style>
+      /* ------------------------------------------------------------------
+         雛形のトークンを土台に、結論ボックス・手順の番号・引用・注記の色だけ足す。
+         足した色は明色・暗色の両方に定義する。
+         ------------------------------------------------------------------ */
+      /* 明色パレット（既定） */
+      :root {
+        --bg: #fbfaf9;
+        --fg: #1c1a18;
+        --fg-muted: #6b645d;
+        --border: #e3dfdb;
+        --accent: #b4551f;
+        --code-bg: #f3f1ef;
+
+        --border-soft: #edeae7;
+        --accent-ink: #8c4218;
+        --accent-bg: #f8eee6;
+        --accent-line: #e4c3ad;
+
+        --bad-ink: #9a3328;
+        --good-ink: #2f6b46;
+
+        --font-body:
+          ui-sans-serif, system-ui, -apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP',
+          Meiryo, sans-serif;
+        --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+        --measure: 40rem;
+      }
+      /* 暗色パレット：色の定義をここだけに置かない（既定は必ず :root に持つ） */
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #17161a;
+          --fg: #eceaf0;
+          --fg-muted: #a39fab;
+          --border: #322f38;
+          --accent: #e8925c;
+          --code-bg: #26252b;
+
+          --border-soft: #292730;
+          --accent-ink: #f2ae7e;
+          --accent-bg: #2e2117;
+          --accent-line: #5a3d29;
+
+          --bad-ink: #f0918a;
+          --good-ink: #88c9a3;
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        /* 透明にすると iframe 越しに親の色が透けるため、必ず不透明で塗る */
+        background-color: var(--bg);
+        color: var(--fg);
+        font-family: var(--font-body);
+        line-height: 1.85;
+        font-size: 16px;
+        -webkit-font-smoothing: antialiased;
+      }
+      main {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 40px 24px 96px;
+      }
+
+      h1,
+      h2,
+      h3 {
+        line-height: 1.4;
+        letter-spacing: -0.01em;
+      }
+      h1 {
+        font-size: 1.75rem;
+        margin: 0 0 1.25rem;
+        text-wrap: balance;
+      }
+      .standfirst {
+        max-width: var(--measure);
+        color: var(--fg-muted);
+        font-size: 1.02rem;
+        margin: 0;
+      }
+      .rule {
+        height: 1px;
+        background: linear-gradient(to right, var(--accent) 0 3.5rem, var(--border) 3.5rem 100%);
+        margin-top: 2.5rem;
+      }
+      section {
+        margin-top: 3rem;
+      }
+      h2 {
+        font-size: 1.25rem;
+        margin: 2.5rem 0 0.75rem;
+        padding-bottom: 0.4rem;
+        border-bottom: 1px solid var(--border);
+      }
+      section > h2:first-child {
+        margin-top: 0;
+      }
+      h2 .lead {
+        display: block;
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        font-weight: 400;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--fg-muted);
+        margin-bottom: 0.4rem;
+      }
+      h3 {
+        font-size: 1rem;
+        margin: 2rem 0 0.5rem;
+      }
+      p {
+        max-width: var(--measure);
+        margin: 0 0 1.1rem;
+      }
+      code {
+        font-family: var(--font-mono);
+        font-size: 0.9em;
+        background: var(--code-bg);
+        padding: 0.15em 0.4em;
+        border-radius: 4px;
+        /* 長いパスや URL でも折り返す。1語のために文書全体が横に伸びるのを防ぐ */
+        overflow-wrap: anywhere;
+      }
+      /* 広い要素はそれぞれの内側でスクロールさせ、文書本体は横に伸ばさない */
+      pre,
+      .scroll-x {
+        overflow-x: auto;
+        max-width: 100%;
+      }
+      pre {
+        background: var(--code-bg);
+        padding: 1rem;
+        border-radius: 8px;
+        line-height: 1.9;
+        font-size: 0.85rem;
+      }
+      pre code {
+        background: none;
+        padding: 0;
+        font-size: 1em;
+      }
+      .scroll-x {
+        margin: 1.4rem 0;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        /* 日本語の本文が入る表。これより狭いと1列が数文字まで潰れて縦書きのように読めなくなる。
+           はみ出す分は .scroll-x の内側で横スクロールさせる */
+        min-width: 36rem;
+        font-size: 0.93rem;
+      }
+      /* 列が多い／セルが長い表はさらに広く取る */
+      table.wide {
+        min-width: 46rem;
+      }
+      th,
+      td {
+        border: 1px solid var(--border);
+        padding: 0.55rem 0.7rem;
+        text-align: left;
+        vertical-align: top;
+        line-height: 1.7;
+      }
+      th {
+        background: var(--code-bg);
+      }
+      tbody th {
+        font-weight: 700;
+      }
+      td .ui {
+        display: block;
+        color: var(--fg-muted);
+        font-size: 0.88em;
+      }
+      figure {
+        margin: 1.5rem 0;
+      }
+      figcaption {
+        max-width: var(--measure);
+        color: var(--fg-muted);
+        font-size: 0.85rem;
+        margin-top: 0.5rem;
+      }
+      img,
+      svg {
+        max-width: 100%;
+        height: auto;
+      }
+
+      /* 結論そのもの。ここだけ大きく置く */
+      .verdict {
+        margin: 1.5rem 0 0;
+        padding: 1.4rem 1.5rem;
+        background: var(--accent-bg);
+        border: 1px solid var(--accent-line);
+        border-radius: 10px;
+        color: var(--accent-ink);
+      }
+      .verdict .big {
+        display: block;
+        font-size: 1.2rem;
+        line-height: 1.6;
+        font-weight: 700;
+      }
+      .verdict p {
+        margin: 0.6rem 0 0;
+        max-width: none;
+        font-size: 0.95rem;
+      }
+
+      /* 手順。番号は absolute で置き、li 本体は padding で逃がす
+         （li を grid / flex にすると strong や code が独立した項目になって崩れる） */
+      ol.steps {
+        counter-reset: step;
+        list-style: none;
+        max-width: var(--measure);
+        margin: 1.4rem 0;
+        padding: 0;
+      }
+      ol.steps > li {
+        counter-increment: step;
+        position: relative;
+        padding-left: calc(1.7rem + 0.9rem);
+        margin-bottom: 1rem;
+        line-height: 1.8;
+      }
+      ol.steps > li::before {
+        content: counter(step);
+        position: absolute;
+        left: 0;
+        top: 0.15em;
+        width: 1.7rem;
+        text-align: center;
+        font-family: var(--font-mono);
+        font-size: 0.8rem;
+        line-height: 1.7rem;
+        color: var(--accent-ink);
+        background: var(--accent-bg);
+        border: 1px solid var(--accent-line);
+        border-radius: 50%;
+      }
+      ol.steps > li p {
+        margin: 0.3rem 0 0;
+        max-width: none;
+        font-size: 0.93rem;
+        color: var(--fg-muted);
+      }
+
+      ul.ticks {
+        max-width: var(--measure);
+        list-style: none;
+        margin: 1.2rem 0;
+        padding: 0;
+      }
+      ul.ticks > li {
+        position: relative;
+        padding-left: 1.1rem;
+        margin-bottom: 0.9rem;
+        line-height: 1.75;
+      }
+      ul.ticks > li::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 0.85em;
+        width: 6px;
+        height: 1px;
+        background: var(--fg-muted);
+      }
+      ul.ticks > li p {
+        margin: 0.2rem 0 0;
+        max-width: none;
+        font-size: 0.93rem;
+        color: var(--fg-muted);
+      }
+
+      /* ✕ / ○ の並び。記号は absolute で置く（li を grid にしない） */
+      ul.marks {
+        max-width: var(--measure);
+        list-style: none;
+        margin: 1.2rem 0;
+        padding: 0;
+      }
+      ul.marks > li {
+        position: relative;
+        padding-left: 1.9rem;
+        margin-bottom: 0.7rem;
+        line-height: 1.8;
+      }
+      ul.marks > li::before {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1.3rem;
+        text-align: center;
+        font-weight: 700;
+      }
+      ul.marks > li.bad::before {
+        content: '✕';
+        color: var(--bad-ink);
+      }
+      ul.marks > li.good::before {
+        content: '○';
+        color: var(--good-ink);
+      }
+
+      .note {
+        max-width: var(--measure);
+        margin: 1.4rem 0;
+        padding: 0.9rem 1.1rem;
+        background: var(--code-bg);
+        border: 1px solid var(--border-soft);
+        border-radius: 8px;
+        font-size: 0.93rem;
+      }
+      .note p {
+        margin: 0;
+        max-width: none;
+      }
+      .note p + p {
+        margin-top: 0.6rem;
+      }
+
+      /* 本の原文・覚えておくこと */
+      blockquote.manual {
+        max-width: var(--measure);
+        margin: 1.4rem 0;
+        padding: 0 0 0 1.1rem;
+        border-left: 2px solid var(--accent-line);
+        color: var(--fg-muted);
+        font-size: 0.93rem;
+      }
+      blockquote.manual p {
+        margin: 0;
+        max-width: none;
+      }
+      blockquote.manual p + p {
+        margin-top: 0.6rem;
+      }
+      blockquote.manual strong {
+        color: var(--fg);
+      }
+
+      .source {
+        max-width: var(--measure);
+        color: var(--fg-muted);
+        font-size: 0.85rem;
+        margin: 1.5rem 0 0;
+      }
+
+      @media (max-width: 640px) {
+        main {
+          padding: 32px 16px 80px;
+        }
+        .verdict {
+          padding: 1.15rem 1.2rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>サブディビジョンを「後から」足して整える理由（ループカット→溶解の流れ）</h1>
+        <p class="standfirst">
+          「頂点を調整し終わったのに、サブディビジョンを足してまた頂点を調整する」のは二度手間ではない。<strong>素の形で完成させてはいけない</strong>から、わざと2周する手順になっている。
+        </p>
+      </header>
+
+      <div class="rule"></div>
+
+      <div class="verdict">
+        <span class="big"
+          >採るのは<strong>「低ポリで素の形を作る → サブディビジョンを後から追加 → スムーズ後の見た目で直す」</strong>。著者が意図的にこの順にしている。</span
+        >
+        <p>
+          理由は2つ。<strong>最初からサブディビジョンを有効にしたまま調整すると元の形状が崩れやすい</strong>こと、そして<strong>後から修正したくなったときに直しやすい</strong>こと。本書は一貫してこの手順を取る。
+        </p>
+      </div>
+
+      <section>
+        <h2><span class="lead">Compare</span>2つの進め方</h2>
+        <p>同じ「丸い顔」を作るのに取れる道は2通りある。本書が後者を選ぶ理由が Step 06 の存在理由そのもの。</p>
+        <div class="scroll-x">
+          <table class="wide">
+            <thead>
+              <tr>
+                <th scope="col">進め方</th>
+                <th scope="col">起きること</th>
+                <th scope="col">本書の扱い</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">最初からサブディビジョンを有効にして調整する</th>
+                <td><strong>元の形状が崩れやすい</strong>。あとで修正したくなったときに直しにくい</td>
+                <td>採らない</td>
+              </tr>
+              <tr>
+                <th scope="row">素の形を作ってから後から追加し、ON/OFF しながら直す</th>
+                <td>
+                  一見二度手間。だが<strong>「あとで直せる形」が残る</strong>
+                  <span class="ui">著者も「二度手間に感じるかもしれない」と先回りして認めている</span>
+                </td>
+                <td><strong>これ（Step 06）</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section>
+        <h2><span class="lead">Why</span>素の形だけでは足りない理由</h2>
+        <p>
+          サブディビジョンサーフェスは、<strong>元のメッシュを「コントロールケージ（制御の枠）」として参照し、その内側に滑らかな面を作る</strong>。元の形を滑らかにしているのではない。
+        </p>
+        <figure>
+          <svg
+            viewBox="0 0 600 190"
+            role="img"
+            aria-label="左は4頂点の四角いメッシュ。右は同じ四角を枠として残したまま、その内側に一段小さい丸みのある面ができている図"
+          >
+            <g fill="currentColor" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">
+              <!-- 左：素のメッシュ -->
+              <text x="30" y="22" font-weight="700">素のメッシュ（カクカク）</text>
+              <g fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="40" y="46" width="150" height="110" />
+              </g>
+              <g>
+                <circle cx="40" cy="46" r="5" />
+                <circle cx="190" cy="46" r="5" />
+                <circle cx="40" cy="156" r="5" />
+                <circle cx="190" cy="156" r="5" />
+              </g>
+
+              <!-- 矢印 -->
+              <g fill="none" stroke="currentColor" stroke-width="2" opacity="0.6">
+                <path d="M225 101 H285" />
+                <path d="M275 93 L285 101 L275 109" />
+              </g>
+
+              <!-- 右：サブディビジョン後 -->
+              <text x="320" y="22" font-weight="700">サブディビジョン後</text>
+              <g fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="4 4" opacity="0.45">
+                <rect x="330" y="46" width="150" height="110" />
+              </g>
+              <path
+                d="M367 64 H443 Q462 64 462 83 V119 Q462 138 443 138 H367 Q348 138 348 119 V83 Q348 64 367 64 Z"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.5"
+              />
+              <text x="330" y="178" font-size="11" opacity="0.8">枠（破線）は残り、面は内側に縮んで丸くなる</text>
+            </g>
+          </svg>
+          <figcaption>
+            つまり <strong>素の形 ≠ 最終的な見た目</strong>。素の形で納得しても、スムーズをかけた瞬間に別の形になる。
+          </figcaption>
+        </figure>
+        <p>本書でもこの時点で次の2点が崩れると書かれている。</p>
+        <ul class="marks">
+          <li class="bad"><strong>目が飛び出て見える</strong></li>
+          <li class="bad"><strong>頬が思ったほど丸くならない</strong></li>
+        </ul>
+        <p>
+          だから<strong>サブディビジョンを入れた状態で</strong>見ながら直す必要がある。素のメッシュだけ見て完成させると、スムーズをかけた瞬間に形が変わって作り直しになる。
+        </p>
+      </section>
+
+      <section>
+        <h2><span class="lead">Steps</span>Step 06 の流れと、各手順の意図</h2>
+        <ol class="steps">
+          <li>
+            <strong>モディファイアー &gt; 生成 &gt; サブディビジョンサーフェス</strong> を追加。
+            <p>目・口・耳の付け根以外に適用される。</p>
+          </li>
+          <li>
+            <strong>リアルタイム（モニターアイコン）の ON/OFF を繰り返す。</strong>
+            <p>素の形とスムーズ後の形を見比べるため。これが本書の作法。</p>
+          </li>
+          <li>
+            顎の付け根の<strong>頂点4つ</strong>を選択 → <strong><code>G</code> 2回</strong>（頂点スライド、<code>Shift+V</code> でも可）で中央寄りへ移動。
+            <p>頬の丸みを出す。<strong>⚠ 中央に行き過ぎるとミラーのクリッピングでくっつく</strong>（注意点として明記されている）。</p>
+          </li>
+          <li>
+            右側にできたスペースに、<strong>ループカット（<code>Ctrl+R</code>）で辺を1本追加</strong>。左クリック→右クリックで中央に確定。
+            <p>頂点を寄せた結果できた隙間を埋めるため。</p>
+          </li>
+          <li>
+            背面を見ると<strong>ループカットのせいで辺がクロスしている箇所</strong>ができている → クロスした頂点と向かい側の頂点を選択して <strong><code>J</code></strong> で連結。
+            <p>トポロジーの破綻を直す。</p>
+          </li>
+          <li>
+            下側の頂点3つ＋背面に並ぶ頂点2つを <strong><code>Shift+Alt+左クリック</code></strong> で辺ループ選択 → <strong><code>X</code> &gt; 辺を溶解</strong>。
+            <p>余分になった辺を、形を壊さずに消す。</p>
+          </li>
+          <li>
+            （Step 07）ループカットで形が変わったので、正面視点＋ワイヤーフレーム（<code>Shift+Z</code>）で修正。
+            <p>追加した辺の位置を整える。</p>
+          </li>
+        </ol>
+      </section>
+
+      <section>
+        <h2><span class="lead">Decode</span>「よくわからない辺を消している」の正体</h2>
+        <p>
+          手順6で消しているのは <strong><code>X &gt; 辺を溶解</code>（Dissolve Edges）</strong>。<strong>削除ではない。</strong>
+        </p>
+        <blockquote class="manual">
+          <p><strong>辺を溶解</strong>：「選択した各辺を取り除き、<strong>その周囲の面を結合する</strong>」</p>
+          <p><strong>削除は穴を残す。溶解は表面を閉じたまま面を統合する。</strong></p>
+        </blockquote>
+        <p>この手順になっているのは、ループカットの副作用の後始末だから。</p>
+        <pre><code>ループカット（Ctrl+R）で辺を1本追加
+      ↓
+ループカットは「一周」するので、
+必要ない背面側にも辺が通ってしまう
+      ↓
+背面で辺がクロス（トポロジーが破綻）
+      ↓
+J で繋ぎ直し ＋ 余分な辺を「溶解」で除去
+      ↓
+形は変わらないまま、きれいな四角面に戻る</code></pre>
+        <div class="note">
+          <p>
+            <strong>「適当に増やして適当に消している」のではない。</strong>ループカットが一周してしまう副作用の後始末。
+          </p>
+        </div>
+      </section>
+
+      <section>
+        <h2><span class="lead">Pattern</span>身につけるべき「型」</h2>
+        <pre><code>1. 低ポリで素の形を作る（コントロールケージ）
+        ↓
+2. サブディビジョンサーフェスを追加する
+        ↓
+3. リアルタイムを ON/OFF しながら、スムーズ後の見た目で微調整
+        ↓
+4. 足りない所にループカットで辺を足す
+        ↓
+5. 一周してしまった余分な辺は「溶解」で整理
+        ↓
+6. ワイヤーフレーム＋正面視点で最終確認</code></pre>
+        <p><strong>この 2→3 の往復が「Step 06 をやる理由」。</strong></p>
+      </section>
+
+      <section>
+        <h2><span class="lead">Recap</span>覚えておくこと</h2>
+        <blockquote class="manual">
+          <p>
+            <strong>サブディビジョンは「元の形を滑らかにする」のではなく、「元の形を手がかりに別の面を作る」。</strong>
+            だから<strong>素の形で完成させてはいけない</strong>。必ずスムーズ後の見た目で判断する。
+          </p>
+          <p>
+            そして<strong>ループカットは一周する</strong>。増えすぎた辺は<strong>削除ではなく溶解</strong>で消す。
+          </p>
+        </blockquote>
+      </section>
+
+      <section>
+        <h2><span class="lead">See also</span>関連</h2>
+        <ul class="ticks">
+          <li>
+            <strong>削除と溶解の違い（ループカットしてから辺を消す理由）</strong>
+            <p>手順6の詳細。</p>
+          </li>
+          <li><strong>サブディビジョンのショートカットとレベル設定</strong></li>
+          <li><strong>ループカットで角のシャープさを制御する</strong></li>
+          <li><strong>シェーディングの種類と自動スムーズシェード</strong></li>
+          <li>
+            <strong>編集モードで頂点を接続する</strong>
+            <p><code>J</code> の使い方。</p>
+          </li>
+        </ul>
+        <p class="source">
+          出典：『BLENDERでアニメ絵キャラクターを作ろう！モデリングの巻【BLENDER 5対応版】』Chapter 3 / Step 06「サブディビジョンサーフェスを追加」〜 Step 07「形状の修正」
+        </p>
+      </section>
+    </main>
+  </body>
+</html>
