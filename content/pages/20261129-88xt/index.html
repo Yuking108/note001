@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>カメラの表示領域を広げる（枠が小さい／写る範囲が狭い）</title>
+    <style>
+      :root {
+        --bg: #fbfaf9;
+        --fg: #1c1a18;
+        --fg-muted: #6b645d;
+        --border: #e3dfdb;
+        --accent: #b4551f;
+        --code-bg: #f3f1ef;
+
+        --border-soft: #edeae7;
+        --accent-ink: #8c4218;
+        --accent-bg: #f8eee6;
+        --accent-line: #e4c3ad;
+
+        --font-body:
+          ui-sans-serif, system-ui, -apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP',
+          Meiryo, sans-serif;
+        --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+        --measure: 40rem;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #17161a;
+          --fg: #eceaf0;
+          --fg-muted: #a39fab;
+          --border: #322f38;
+          --accent: #e8925c;
+          --code-bg: #26252b;
+
+          --border-soft: #292730;
+          --accent-ink: #f2ae7e;
+          --accent-bg: #2e2117;
+          --accent-line: #5a3d29;
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background-color: var(--bg);
+        color: var(--fg);
+        font-family: var(--font-body);
+        line-height: 1.85;
+        font-size: 16px;
+        -webkit-font-smoothing: antialiased;
+      }
+      main {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 40px 24px 96px;
+      }
+
+      h1,
+      h2,
+      h3 {
+        line-height: 1.4;
+        letter-spacing: -0.01em;
+      }
+      h1 {
+        font-size: 1.75rem;
+        margin: 0 0 1.25rem;
+        text-wrap: balance;
+      }
+      .standfirst {
+        max-width: var(--measure);
+        color: var(--fg-muted);
+        font-size: 1.02rem;
+        margin: 0;
+      }
+      .rule {
+        height: 1px;
+        background: linear-gradient(to right, var(--accent) 0 3.5rem, var(--border) 3.5rem 100%);
+        margin-top: 2.5rem;
+      }
+      section {
+        margin-top: 3rem;
+      }
+      h2 {
+        font-size: 1.25rem;
+        margin: 2.5rem 0 0.75rem;
+        padding-bottom: 0.4rem;
+        border-bottom: 1px solid var(--border);
+      }
+      section > h2:first-child {
+        margin-top: 0;
+      }
+      h2 .lead {
+        display: block;
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        font-weight: 400;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--fg-muted);
+        margin-bottom: 0.4rem;
+      }
+      h3 {
+        font-size: 1rem;
+        margin: 2rem 0 0.5rem;
+      }
+      p {
+        max-width: var(--measure);
+        margin: 0 0 1.1rem;
+      }
+      code {
+        font-family: var(--font-mono);
+        font-size: 0.9em;
+        background: var(--code-bg);
+        padding: 0.15em 0.4em;
+        border-radius: 4px;
+        overflow-wrap: anywhere;
+      }
+      pre,
+      .scroll-x {
+        overflow-x: auto;
+        max-width: 100%;
+      }
+      pre {
+        background: var(--code-bg);
+        padding: 1rem;
+        border-radius: 8px;
+        line-height: 1.9;
+        font-size: 0.85rem;
+      }
+      pre code {
+        background: none;
+        padding: 0;
+        font-size: 1em;
+      }
+      .scroll-x {
+        margin: 1.4rem 0;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        min-width: 36rem;
+        font-size: 0.93rem;
+      }
+      table.wide {
+        min-width: 46rem;
+      }
+      th,
+      td {
+        border: 1px solid var(--border);
+        padding: 0.55rem 0.7rem;
+        text-align: left;
+        vertical-align: top;
+        line-height: 1.7;
+      }
+      th {
+        background: var(--code-bg);
+      }
+      tbody th {
+        font-weight: 700;
+      }
+      figure {
+        margin: 1.5rem 0;
+      }
+      figcaption {
+        max-width: var(--measure);
+        color: var(--fg-muted);
+        font-size: 0.85rem;
+        margin-top: 0.5rem;
+      }
+      img,
+      svg {
+        max-width: 100%;
+        height: auto;
+      }
+
+      /* 結論そのもの */
+      .verdict {
+        margin: 1.5rem 0 0;
+        padding: 1.4rem 1.5rem;
+        background: var(--accent-bg);
+        border: 1px solid var(--accent-line);
+        border-radius: 10px;
+        color: var(--accent-ink);
+      }
+      .verdict .big {
+        display: block;
+        font-size: 1.1rem;
+        line-height: 1.6;
+        font-weight: 700;
+      }
+      .verdict ul {
+        margin: 0.8rem 0 0;
+        padding-left: 1.2rem;
+      }
+      .verdict li {
+        margin-bottom: 0.3rem;
+      }
+
+      /* 番号付き手順。記号は absolute で置き、li 本体を grid にしない */
+      ol.steps {
+        max-width: var(--measure);
+        list-style: none;
+        margin: 1.2rem 0;
+        padding: 0;
+        counter-reset: step;
+      }
+      ol.steps > li {
+        counter-increment: step;
+        position: relative;
+        padding-left: calc(1.7rem + 0.9rem);
+        margin-bottom: 0.9rem;
+        line-height: 1.75;
+      }
+      ol.steps > li::before {
+        content: counter(step);
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1.7rem;
+        height: 1.7rem;
+        border-radius: 50%;
+        background: var(--code-bg);
+        border: 1px solid var(--border);
+        text-align: center;
+        line-height: 1.7rem;
+        font-size: 0.85rem;
+        font-weight: 700;
+        color: var(--accent-ink);
+      }
+
+      ul.ticks {
+        max-width: var(--measure);
+        list-style: none;
+        margin: 1.2rem 0;
+        padding: 0;
+      }
+      ul.ticks > li {
+        position: relative;
+        padding-left: 1.1rem;
+        margin-bottom: 0.9rem;
+        line-height: 1.75;
+      }
+      ul.ticks > li::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 0.85em;
+        width: 6px;
+        height: 1px;
+        background: var(--fg-muted);
+      }
+      ul.ticks > li p {
+        margin: 0.2rem 0 0;
+        max-width: none;
+        font-size: 0.93rem;
+        color: var(--fg-muted);
+      }
+
+      .note {
+        max-width: var(--measure);
+        margin: 1.4rem 0;
+        padding: 0.9rem 1.1rem;
+        background: var(--code-bg);
+        border: 1px solid var(--border-soft);
+        border-radius: 8px;
+        font-size: 0.93rem;
+      }
+      .note p {
+        margin: 0;
+        max-width: none;
+      }
+      .note p + p {
+        margin-top: 0.6rem;
+      }
+
+      @media (max-width: 640px) {
+        main {
+          padding: 32px 16px 80px;
+        }
+        .verdict {
+          padding: 1.15rem 1.2rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>カメラの表示領域を広げる（枠が小さい／写る範囲が狭い）</h1>
+        <p class="standfirst">
+          「カメラ枠が小さい」には2種類の意味がある。<strong>画面上の表示が小さいだけ</strong>なのか、<strong>レンダー結果そのものに写る範囲が狭い</strong>のか。前者はビューの操作だけで直る。後者はカメラか画角を実際に動かす必要がある。
+        </p>
+      </header>
+
+      <div class="rule"></div>
+
+      <div class="verdict">
+        <span class="big"
+          >結論：見た目を大きくしたいだけなら <code>Home</code>。写る範囲そのものを広げたいなら、カメラをビューにロックして動かすのが一番簡単。</span
+        >
+        <ul>
+          <li>
+            カメラビュー中にホイールでズームしても、<strong>カメラ本体もレンダー結果も変わらない</strong>。変わるのは表示上のフレームの大きさだけ
+          </li>
+          <li>
+            写る範囲を本当に広げたいなら、サイドバー（<code>N</code>）の「<strong>カメラをビューにロック</strong>」をオンにしてビュー操作でカメラ自体を動かすのが最も直感的。構図が決まったら必ずオフに戻す
+          </li>
+          <li>
+            焦点距離を短くする方法（広角化）は最後の手段。パースが強くなり<strong>顔が歪む</strong>
+          </li>
+        </ul>
+      </div>
+
+      <section>
+        <h2><span class="lead">Triage</span>まず切り分け</h2>
+        <div class="scroll-x">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">やりたいこと</th>
+                <th scope="col">答え</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">A. 画面上でカメラ枠を大きく表示したい（レンダー結果は変えない）</th>
+                <td><code>Home</code> キー</td>
+              </tr>
+              <tr>
+                <th scope="row">B. カメラに写る範囲そのものを広げたい（レンダー結果を変える）</th>
+                <td>カメラを下げる／画角を広げる</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="note">
+          <p>
+            カメラ枠の外側が暗く見えるのは「パスパルトゥー」の表示。カメラの視野の外側を暗くするだけの表示オプションで、不透明度は値スライダーで調整できる。写る範囲とは無関係
+          </p>
+        </div>
+      </section>
+
+      <section>
+        <h2><span class="lead">A</span>画面上で枠を大きくしたいだけ</h2>
+        <p>
+          <code>Home</code> キー（カメラ境界をフレームイン）で、3Dビューポート内のカメラフレームが利用可能な領域に収まるサイズに自動調整される。メニューからは「ビュー &gt; カメラ &gt; カメラ境界をフレームイン」。
+        </p>
+        <p>
+          ピクセル等倍で見たいときは「ビュー &gt; ナビゲーション &gt; カメラを1:1でズーム」。カメラフレームの表示サイズが出力解像度のピクセル数と一致するようにズームする。
+        </p>
+        <div class="note">
+          <p>
+            <strong>落とし穴：</strong>カメラビュー中にホイールでズームしても、カメラ本体もレンダー結果も変わらない。変わるのは表示上のフレームの大きさだけ。「広げたつもりなのにレンダリングすると変わっていない」のはこれが原因。レンダー結果を変えたいなら下の B に進む。
+          </p>
+        </div>
+      </section>
+
+      <section>
+        <h2><span class="lead">B</span>写る範囲そのものを広げる</h2>
+        <div class="scroll-x">
+          <table class="wide">
+            <thead>
+              <tr>
+                <th scope="col">方法</th>
+                <th scope="col">操作</th>
+                <th scope="col">向いている場面</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">1. カメラをビューにロック</th>
+                <td>サイドバー（<code>N</code>）&gt; ビュー タブ &gt; 「カメラをビューにロック」をオン</td>
+                <td>一番直感的。ホイールのズームやパンがそのままカメラの移動になる</td>
+              </tr>
+              <tr>
+                <th scope="row">2. 今のビューにカメラを合わせる</th>
+                <td>
+                  テンキー <code>0</code> でカメラビューを抜けて構図を作り、<code>Ctrl+Alt+テンキー0</code>（アクティブカメラをビューに合わせる）
+                </td>
+                <td>構図を一発で決めたいとき</td>
+              </tr>
+              <tr>
+                <th scope="row">3. カメラを後ろに下げる（ドリー）</th>
+                <td>
+                  カメラを選択 &gt; <code>G</code> &gt; <code>Z</code> を2回押す（ローカルZ軸に固定）&gt; 後ろへドラッグ
+                </td>
+                <td>キャラの顔を撮るなら一番自然。パースが崩れない</td>
+              </tr>
+              <tr>
+                <th scope="row">4. 焦点距離を短くする</th>
+                <td>
+                  オブジェクトデータプロパティ（緑のカメラアイコン）&gt; レンズ &gt; 焦点距離
+                </td>
+                <td>広く写るがパースが強くなる。最後の手段</td>
+              </tr>
+              <tr>
+                <th scope="row">5. センサーサイズを変える</th>
+                <td>オブジェクトデータプロパティ &gt; レンズ &gt; センサーサイズ（Width / Height）</td>
+                <td>焦点距離を変えずに視野を調整する代替手段。センサーフィットで、センサーが出力寸法にどう収まるかも調整できる</td>
+              </tr>
+              <tr>
+                <th scope="row">6. 出力解像度・アスペクト比を変える</th>
+                <td>出力プロパティ（プリンターアイコン）&gt; フォーマット &gt; 解像度 X / Y</td>
+                <td>16:9の横長では全身が入りにくい。縦長（例：1080 × 1920）にすると立ち絵が収まる</td>
+              </tr>
+              <tr>
+                <th scope="row">7. 正投影スケール</th>
+                <td>カメラのレンズ設定 &gt; 正投影スケール</td>
+                <td>正投影カメラの場合のみ。ヘッダーに「カメラ・透視投影」と出ていれば該当しない</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>方法1の詳細：カメラをビューにロック</h3>
+        <p>
+          有効にすると、ビューポートのナビゲーションがカメラとは独立して動くのではなく、カメラオブジェクト自体を移動・回転させるようになる。このオプションはカメラビュー中にナビゲーションギズモからも切り替えられる。オンにすればホイールのズームやパンがそのままカメラの移動になる。構図を決めたら、誤って動かさないために必ずオフに戻す。
+        </p>
+
+        <h3>方法3の詳細：ドリー</h3>
+        <p>
+          ドリーはカメラをその視線方向に沿って前後に移動させる操作。<code>G</code> の後に <code>Z</code> を2回押すのがポイントで、カメラの向いている方向に沿って前後できる（1回だけだとワールドのZ軸になる）。
+        </p>
+
+        <h3>方法4の詳細：焦点距離と写る範囲・パースの関係</h3>
+        <div class="scroll-x">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">焦点距離</th>
+                <th scope="col">写る範囲</th>
+                <th scope="col">パース</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>85mm</td>
+                <td>狭い</td>
+                <td>平坦（ポートレート向き）</td>
+              </tr>
+              <tr>
+                <td>50mm（既定）</td>
+                <td>標準</td>
+                <td>自然</td>
+              </tr>
+              <tr>
+                <td>35mm</td>
+                <td>広い</td>
+                <td>やや強い</td>
+              </tr>
+              <tr>
+                <td>24mm</td>
+                <td>かなり広い</td>
+                <td>強い（顔が歪む）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="note">
+          <p>
+            焦点距離を短くすると広く写るが、パースが強くなって顔が歪む。キャラクターの顔を撮るなら、焦点距離は触らずにカメラを下げる（方法3）ほうが安全。
+          </p>
+        </div>
+      </section>
+
+      <section>
+        <h2><span class="lead">Workflow</span>推奨の手順（キャラクターの顔／バストアップ）</h2>
+        <ol class="steps">
+          <li><code>Home</code> でカメラ枠を画面いっぱいに表示する</li>
+          <li>サイドバー（<code>N</code>）&gt; ビュー &gt; 「カメラをビューにロック」をオン</li>
+          <li>ホイールとマウスで、見たままに構図を作る</li>
+          <li>決まったらロックをオフに戻す</li>
+          <li>
+            画角が足りなければ出力プロパティの解像度・アスペクト比を見直す（焦点距離を下げるのは最後の手段。顔が歪む）
+          </li>
+        </ol>
+      </section>
+
+      <section>
+        <h2><span class="lead">See also</span>関連</h2>
+        <ul class="ticks">
+          <li><strong>カメラを動かすかオブジェクトを動かすか</strong></li>
+          <li><strong>エンプティでカメラを回す</strong></li>
+          <li><strong>物体のサイズとライティングの関係</strong></li>
+        </ul>
+      </section>
+    </main>
+  </body>
+</html>
