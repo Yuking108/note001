@@ -1,0 +1,783 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>下絵に合わせて頂点を動かすコツ（正面と横の往復をなくす）</title>
+    <style>
+      /* ------------------------------------------------------------------
+         雛形のトークンを土台に、結論ボックス・手順の番号・引用・注記の色だけ足す。
+         足した色は明色・暗色の両方に定義する。
+         ------------------------------------------------------------------ */
+      /* 明色パレット（既定） */
+      :root {
+        --bg: #fbfaf9;
+        --fg: #1c1a18;
+        --fg-muted: #6b645d;
+        --border: #e3dfdb;
+        --accent: #b4551f;
+        --code-bg: #f3f1ef;
+
+        --border-soft: #edeae7;
+        --accent-ink: #8c4218;
+        --accent-bg: #f8eee6;
+        --accent-line: #e4c3ad;
+
+        --bad-ink: #9a3328;
+        --good-ink: #2f6b46;
+
+        --font-body:
+          ui-sans-serif, system-ui, -apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP',
+          Meiryo, sans-serif;
+        --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+        --measure: 40rem;
+      }
+      /* 暗色パレット：色の定義をここだけに置かない（既定は必ず :root に持つ） */
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #17161a;
+          --fg: #eceaf0;
+          --fg-muted: #a39fab;
+          --border: #322f38;
+          --accent: #e8925c;
+          --code-bg: #26252b;
+
+          --border-soft: #292730;
+          --accent-ink: #f2ae7e;
+          --accent-bg: #2e2117;
+          --accent-line: #5a3d29;
+
+          --bad-ink: #f0918a;
+          --good-ink: #88c9a3;
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        /* 透明にすると iframe 越しに親の色が透けるため、必ず不透明で塗る */
+        background-color: var(--bg);
+        color: var(--fg);
+        font-family: var(--font-body);
+        line-height: 1.85;
+        font-size: 16px;
+        -webkit-font-smoothing: antialiased;
+      }
+      main {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 40px 24px 96px;
+      }
+
+      h1,
+      h2,
+      h3 {
+        line-height: 1.4;
+        letter-spacing: -0.01em;
+      }
+      h1 {
+        font-size: 1.75rem;
+        margin: 0 0 1.25rem;
+        text-wrap: balance;
+      }
+      .standfirst {
+        max-width: var(--measure);
+        color: var(--fg-muted);
+        font-size: 1.02rem;
+        margin: 0;
+      }
+      .rule {
+        height: 1px;
+        background: linear-gradient(to right, var(--accent) 0 3.5rem, var(--border) 3.5rem 100%);
+        margin-top: 2.5rem;
+      }
+      section {
+        margin-top: 3rem;
+      }
+      h2 {
+        font-size: 1.25rem;
+        margin: 2.5rem 0 0.75rem;
+        padding-bottom: 0.4rem;
+        border-bottom: 1px solid var(--border);
+      }
+      section > h2:first-child {
+        margin-top: 0;
+      }
+      h2 .lead {
+        display: block;
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        font-weight: 400;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--fg-muted);
+        margin-bottom: 0.4rem;
+      }
+      h3 {
+        font-size: 1rem;
+        margin: 2rem 0 0.5rem;
+      }
+      p {
+        max-width: var(--measure);
+        margin: 0 0 1.1rem;
+      }
+      code {
+        font-family: var(--font-mono);
+        font-size: 0.9em;
+        background: var(--code-bg);
+        padding: 0.15em 0.4em;
+        border-radius: 4px;
+        /* 長いパスや URL でも折り返す。1語のために文書全体が横に伸びるのを防ぐ */
+        overflow-wrap: anywhere;
+      }
+      /* 広い要素はそれぞれの内側でスクロールさせ、文書本体は横に伸ばさない */
+      pre,
+      .scroll-x {
+        overflow-x: auto;
+        max-width: 100%;
+      }
+      pre {
+        background: var(--code-bg);
+        padding: 1rem;
+        border-radius: 8px;
+        line-height: 1.9;
+        font-size: 0.85rem;
+      }
+      pre code {
+        background: none;
+        padding: 0;
+        font-size: 1em;
+      }
+      .scroll-x {
+        margin: 1.4rem 0;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        /* 日本語の本文が入る表。これより狭いと1列が数文字まで潰れて縦書きのように読めなくなる。
+           はみ出す分は .scroll-x の内側で横スクロールさせる */
+        min-width: 36rem;
+        font-size: 0.93rem;
+      }
+      /* 列が多い／セルが長い表はさらに広く取る */
+      table.wide {
+        min-width: 46rem;
+      }
+      th,
+      td {
+        border: 1px solid var(--border);
+        padding: 0.55rem 0.7rem;
+        text-align: left;
+        vertical-align: top;
+        line-height: 1.7;
+      }
+      th {
+        background: var(--code-bg);
+      }
+      tbody th {
+        font-weight: 700;
+      }
+      /* セル・リスト項目の補足。表の中だけでなく li の中でも使う */
+      .ui {
+        display: block;
+        color: var(--fg-muted);
+        font-size: 0.88em;
+        line-height: 1.7;
+      }
+      .ok {
+        color: var(--good-ink);
+        font-weight: 700;
+      }
+      .ng {
+        color: var(--bad-ink);
+        font-weight: 700;
+      }
+      figure {
+        margin: 1.5rem 0;
+      }
+      figcaption {
+        max-width: var(--measure);
+        color: var(--fg-muted);
+        font-size: 0.85rem;
+        margin-top: 0.5rem;
+      }
+      img,
+      svg {
+        max-width: 100%;
+        height: auto;
+      }
+
+      /* 結論そのもの。ここだけ大きく置く */
+      .verdict {
+        margin: 1.5rem 0 0;
+        padding: 1.4rem 1.5rem;
+        background: var(--accent-bg);
+        border: 1px solid var(--accent-line);
+        border-radius: 10px;
+        color: var(--accent-ink);
+      }
+      .verdict .big {
+        display: block;
+        font-size: 1.2rem;
+        line-height: 1.6;
+        font-weight: 700;
+      }
+      .verdict p {
+        margin: 0.6rem 0 0;
+        max-width: none;
+        font-size: 0.95rem;
+      }
+
+      /* 手順。番号は absolute で置き、li 本体は padding で逃がす
+         （li を grid / flex にすると strong や code が独立した項目になって崩れる） */
+      ol.steps {
+        counter-reset: step;
+        list-style: none;
+        max-width: var(--measure);
+        margin: 1.4rem 0;
+        padding: 0;
+      }
+      ol.steps > li {
+        counter-increment: step;
+        position: relative;
+        padding-left: calc(1.7rem + 0.9rem);
+        margin-bottom: 1rem;
+        line-height: 1.8;
+      }
+      ol.steps > li::before {
+        content: counter(step);
+        position: absolute;
+        left: 0;
+        top: 0.15em;
+        width: 1.7rem;
+        text-align: center;
+        font-family: var(--font-mono);
+        font-size: 0.8rem;
+        line-height: 1.7rem;
+        color: var(--accent-ink);
+        background: var(--accent-bg);
+        border: 1px solid var(--accent-line);
+        border-radius: 50%;
+      }
+      ol.steps > li p {
+        margin: 0.3rem 0 0;
+        max-width: none;
+        font-size: 0.93rem;
+        color: var(--fg-muted);
+      }
+
+      ul.ticks {
+        max-width: var(--measure);
+        list-style: none;
+        margin: 1.2rem 0;
+        padding: 0;
+      }
+      ul.ticks > li {
+        position: relative;
+        padding-left: 1.1rem;
+        margin-bottom: 0.9rem;
+        line-height: 1.75;
+      }
+      ul.ticks > li::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 0.85em;
+        width: 6px;
+        height: 1px;
+        background: var(--fg-muted);
+      }
+      ul.ticks > li p {
+        margin: 0.2rem 0 0;
+        max-width: none;
+        font-size: 0.93rem;
+        color: var(--fg-muted);
+      }
+
+      /* ✕ / ○ の並び。記号は absolute で置く（li を grid にしない） */
+      ul.marks {
+        max-width: var(--measure);
+        list-style: none;
+        margin: 1.2rem 0;
+        padding: 0;
+      }
+      ul.marks > li {
+        position: relative;
+        padding-left: 1.9rem;
+        margin-bottom: 0.7rem;
+        line-height: 1.8;
+      }
+      ul.marks > li::before {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1.3rem;
+        text-align: center;
+        font-weight: 700;
+      }
+      ul.marks > li.bad::before {
+        content: '✕';
+        color: var(--bad-ink);
+      }
+      ul.marks > li.good::before {
+        content: '○';
+        color: var(--good-ink);
+      }
+
+      .note {
+        max-width: var(--measure);
+        margin: 1.4rem 0;
+        padding: 0.9rem 1.1rem;
+        background: var(--code-bg);
+        border: 1px solid var(--border-soft);
+        border-radius: 8px;
+        font-size: 0.93rem;
+      }
+      .note p {
+        margin: 0;
+        max-width: none;
+      }
+      .note p + p {
+        margin-top: 0.6rem;
+      }
+
+      /* マニュアルの原文・覚えておくこと */
+      blockquote.manual {
+        max-width: var(--measure);
+        margin: 1.4rem 0;
+        padding: 0 0 0 1.1rem;
+        border-left: 2px solid var(--accent-line);
+        color: var(--fg-muted);
+        font-size: 0.93rem;
+      }
+      blockquote.manual p {
+        margin: 0;
+        max-width: none;
+      }
+      blockquote.manual p + p {
+        margin-top: 0.6rem;
+      }
+      blockquote.manual strong {
+        color: var(--fg);
+      }
+
+      .source {
+        max-width: var(--measure);
+        color: var(--fg-muted);
+        font-size: 0.85rem;
+        margin: 1.5rem 0 0;
+      }
+
+      @media (max-width: 640px) {
+        main {
+          padding: 32px 16px 80px;
+        }
+        .verdict {
+          padding: 1.15rem 1.2rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>下絵に合わせて頂点を動かすコツ（正面と横の往復をなくす）</h1>
+        <p class="standfirst">
+          正面を直す → 横を直す → 正面に戻るとずれている、の無限ループを止める。<strong>どのビューがどの軸を担当するかを決める</strong>のと、<code>Ctrl+Alt+Q</code>
+          の4分割ビューで<strong>往復そのものをなくす</strong>のが要点。
+        </p>
+      </header>
+
+      <div class="rule"></div>
+
+      <div class="verdict">
+        <span class="big"
+          >横ビューで <code>G</code> だけを使うのをやめる。<strong>横は <code>G</code> → <code>Y</code>（奥行き専任）、高さ（Z）は正面の仕事。</strong></span
+        >
+        <p>
+          そのうえで <code>Ctrl+Alt+Q</code> の4分割ビューにすれば、正面・横・上が同時に見えるので「戻ってみたらずれていた」が起きない。下絵合わせはこれで作業するのが正解。
+        </p>
+      </div>
+
+      <section>
+        <h2><span class="lead">Why</span>なぜ往復すると崩れるのか</h2>
+        <p>
+          各ビューで <code>G</code>（軸拘束なし）が動かす軸を並べるとこうなる。問題は<strong>右側面での
+          <code>G</code> が Y と Z の両方を動かしてしまう</strong>ことにある。
+        </p>
+        <div class="scroll-x">
+          <table class="wide">
+            <thead>
+              <tr>
+                <th scope="col">ビュー</th>
+                <th scope="col">ショートカット</th>
+                <th scope="col">画面の横軸</th>
+                <th scope="col">画面の縦軸</th>
+                <th scope="col"><code>G</code> が動かす軸</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">正面</th>
+                <td>テンキー <code>1</code></td>
+                <td><strong>X</strong>（左右）</td>
+                <td><strong>Z</strong>（高さ）</td>
+                <td>X と Z</td>
+              </tr>
+              <tr>
+                <th scope="row">右側面</th>
+                <td>テンキー <code>3</code></td>
+                <td><strong>Y</strong>（奥行き）</td>
+                <td><strong>Z</strong>（高さ）</td>
+                <td>
+                  <span class="ng">Y と Z</span>
+                  <span class="ui">ここが崩れる原因</span>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">上面</th>
+                <td>テンキー <code>7</code></td>
+                <td>X</td>
+                <td>Y</td>
+                <td>X と Y</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          正面で X と Z を決める → 横で <code>G</code> を使うと Y が決まるが<strong>同時に Z も動く</strong>
+          → 正面に戻ると高さが崩れている → また正面を直す → 横でまた崩れる。これが無限ループの正体。
+        </p>
+        <figure>
+          <svg
+            viewBox="0 0 600 250"
+            role="img"
+            aria-label="正面ビューと右側面ビューの軸の図。正面では画面の横軸が X、縦軸が Z で、G は両方を自由に動かしてよい。右側面では画面の横軸が Y、縦軸が Z で、Z 方向には触らず G のあとに Y をタイプして奥行きだけを動かす"
+          >
+            <g
+              fill="currentColor"
+              font-family="ui-sans-serif, system-ui, sans-serif"
+              font-size="14"
+            >
+              <text x="20" y="24" font-weight="700">正面（テンキー 1）</text>
+              <text x="330" y="24" font-weight="700">右側面（テンキー 3）</text>
+
+              <!-- 正面ビュー -->
+              <rect
+                x="20"
+                y="40"
+                width="250"
+                height="150"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1"
+                opacity="0.35"
+                rx="6"
+              />
+              <g stroke="currentColor" stroke-width="2" fill="none">
+                <path d="M60,165 H235" />
+                <path d="M229,159 L236,165 L229,171" />
+                <path d="M60,165 V65" />
+                <path d="M54,71 L60,64 L66,71" />
+              </g>
+              <text x="240" y="170" font-size="13">X</text>
+              <text x="50" y="58" font-size="13">Z</text>
+              <text x="80" y="100" font-size="13" opacity="0.85">自由に動かす</text>
+              <text x="20" y="215" font-size="13"><tspan font-weight="700">G</tspan> ＝ 左右(X)と高さ(Z)</text>
+              <text x="20" y="238" font-size="12" opacity="0.8">Y は動かないので安全</text>
+
+              <!-- 右側面ビュー -->
+              <rect
+                x="330"
+                y="40"
+                width="250"
+                height="150"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1"
+                opacity="0.35"
+                rx="6"
+              />
+              <g stroke="currentColor" stroke-width="2" fill="none">
+                <path d="M370,165 H545" />
+                <path d="M539,159 L546,165 L539,171" />
+              </g>
+              <g stroke="currentColor" stroke-width="2" fill="none" opacity="0.45">
+                <path d="M370,165 V65" stroke-dasharray="5 5" />
+              </g>
+              <text x="550" y="170" font-size="13">Y</text>
+              <text x="360" y="58" font-size="13" opacity="0.6">Z</text>
+              <g stroke="currentColor" stroke-width="2" fill="none" opacity="0.8">
+                <path d="M362,96 L378,112" />
+                <path d="M378,96 L362,112" />
+              </g>
+              <text x="388" y="110" font-size="13" opacity="0.85">触らない</text>
+              <text x="330" y="215" font-size="13">
+                <tspan font-weight="700">G → Y</tspan> ＝ 奥行き(Y)だけ
+              </text>
+              <text x="330" y="238" font-size="12" opacity="0.8">高さが気になったら正面に戻って直す</text>
+            </g>
+          </svg>
+          <figcaption>
+            同じ縦方向のドラッグが、正面では意図した操作、横では<strong>事故</strong>になる。横の縦方向は封印する。
+          </figcaption>
+        </figure>
+      </section>
+
+      <section>
+        <h2><span class="lead">Fix</span>軸を拘束する</h2>
+        <blockquote class="manual">
+          <p><strong>変形中はいつでも X、Y、Z をタイプして移動軸を変更できる。</strong></p>
+        </blockquote>
+        <ul class="marks">
+          <li class="bad">
+            横ビューで <code>G</code> だけ
+            <span class="ui">Y と Z が同時に動き、正面で合わせた高さが崩れる</span>
+          </li>
+          <li class="good">
+            横ビューは <code>G</code> → <code>Y</code>
+            <span class="ui">奥行きだけ。高さには絶対に触らない</span>
+          </li>
+        </ul>
+        <p>
+          <strong>「高さ（Z）は正面ビューの担当」と決めてしまう。</strong>横から見て高さが気になったら、横で直さずに正面に戻って直す。
+        </p>
+
+        <h3>平面拘束（<code>Shift</code>＋軸）も使える</h3>
+        <blockquote class="manual">
+          <p>
+            <strong>平面ロックは変形を2軸に制限する</strong>（または1軸に沿った変形を禁止する）。※移動と拡縮にのみ有効
+          </p>
+        </blockquote>
+        <p>
+          <code>G</code> → <code>Shift+Z</code> で <strong>Z 以外（XY 平面内）だけ</strong>動く。高さを絶対に変えたくないときはこちら。
+        </p>
+      </section>
+
+      <section>
+        <h2><span class="lead">Setup</span>往復そのものをなくす：4分割ビュー</h2>
+        <p>
+          <code>Ctrl+Alt+Q</code>。<strong>これが一番効く。</strong>
+        </p>
+        <blockquote class="manual">
+          <p>
+            Quad View は3Dビューポートを4つの領域に分割する。<strong>3つの正投影ビュー（上面・正面・右側面）と、1つの透視投影のユーザービュー</strong>。
+          </p>
+        </blockquote>
+        <div class="scroll-x">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">オプション</th>
+                <th scope="col">内容</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">回転をロック</th>
+                <td>
+                  <strong>正投影のサイドビューの向きと投影方式の変更を防ぐ</strong>。有効にすると3つのビューが既定の向きにリセットされる
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">ズーム／パンを同期</th>
+                <td>
+                  サイドビュー間でズームとパンを連動させる
+                  <span class="ui">回転ロックが必要</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          <strong>動かしながら、正面・横・上が同時に見える。</strong>「戻ってみたらずれていた」が発生しない。
+        </p>
+      </section>
+
+      <section>
+        <h2><span class="lead">Steps</span>推奨ワークフロー</h2>
+        <ol class="steps">
+          <li>
+            <strong>下絵2枚の高さとスケールを揃える。</strong>ミラーモディファイア＋クリッピングもオンにする。
+            <p>目印は 頭頂・顎・股・膝・足首。詳しくは次の「下絵がズレている場合」。</p>
+          </li>
+          <li>
+            <code>Ctrl+Alt+Q</code> で<strong>4分割ビュー</strong>にする（回転ロック ON）。
+          </li>
+          <li>
+            <strong>辺ループ単位で選択</strong>する — <code>Alt+左クリック</code>。
+            <p>頂点を1つずつ動かさない。操作の一覧は次節。</p>
+          </li>
+          <li>
+            正面で <code>G</code> → 左右(X)と高さ(Z)を合わせる。横で <code>G</code> → <code>Y</code> → 奥行きだけ合わせる。太さは <code>S</code>。
+            <p>横では Z に絶対に触らない。</p>
+          </li>
+          <li>
+            断面が傾いたら <code>S</code> → <code>Z</code> → <code>0</code> で水平に戻す。
+          </li>
+          <li>
+            細部は<strong>プロポーショナル編集</strong>（<code>O</code>）で滑らかに。
+          </li>
+        </ol>
+      </section>
+
+      <section>
+        <h2><span class="lead">Table</span>頂点単位でなく「辺ループ単位」で動かす</h2>
+        <blockquote class="manual">
+          <p>
+            辺を <strong><code>Alt+左クリック</code></strong> で辺ループを選択して <strong>拡縮（<code>S</code>）</strong>
+            で調整すると、<strong>脚の断面の大きさを手軽に変えることが可能</strong>。
+          </p>
+        </blockquote>
+        <div class="scroll-x">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">やりたいこと</th>
+                <th scope="col">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">断面（輪切り）の太さを変える</th>
+                <td>ループ選択 → <code>S</code></td>
+              </tr>
+              <tr>
+                <th scope="row">断面を前後にずらす</th>
+                <td>ループ選択 → <code>G</code> → <code>Y</code></td>
+              </tr>
+              <tr>
+                <th scope="row">断面の高さを変える</th>
+                <td>ループ選択 → <code>G</code> → <code>Z</code></td>
+              </tr>
+              <tr>
+                <th scope="row">断面を水平に揃える</th>
+                <td>
+                  ループ選択 → <code>S</code> → <code>Z</code> → <code>0</code>
+                  <span class="ui">これが重要</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          <strong><code>S Z 0</code> で各断面ループを水平に揃えておく</strong>と、「その輪切りの高さ」が1つの数字で管理できるようになり、往復しても崩れなくなる。
+        </p>
+      </section>
+
+      <section>
+        <h2><span class="lead">Trap</span>つまずきやすい点</h2>
+
+        <h3>往復しても永遠に合わない → 下絵そのものがズレている</h3>
+        <p>
+          原因はモデルではなく背景画像。正面図と側面図で、次の<strong>高さ（Z）が完全に一致</strong>しているか確認する。
+        </p>
+        <div class="note">
+          <p>
+            <strong>頭頂 / 顎 / 肩 / 乳頭 / 腰（股） / 膝 / 足首 / 床</strong>
+          </p>
+        </div>
+        <ul class="ticks">
+          <li>
+            1つでもズレていれば、<strong>前で合わせると横がずれ、横で合わせると前がずれる</strong>のは当たり前。
+          </li>
+          <li>
+            対策：両方の画像をエンプティ画像で配置したあと、<strong>同じ高さの目印（床・頭頂）でスケールと位置を揃える</strong>。
+          </li>
+          <li>
+            エンプティ画像は <strong>「軸に整列」</strong> にすると、その向きから見たときだけ表示されて邪魔にならない。
+          </li>
+        </ul>
+
+        <h3>いつのまにか透視投影に戻っている</h3>
+        <blockquote class="manual">
+          <p>
+            <strong>Auto Perspective</strong>：ビューを回転させると透視投影に切り替わり、軸に整列させると正投影に切り替わる。
+          </p>
+        </blockquote>
+        <p>
+          テンキー <code>1</code> を押したあと<strong>少しでも視点を回すと透視投影に戻る</strong>。その状態で下絵に合わせても、奥行きのある頂点は見かけ上ずれる。<strong>調整前にもう一度テンキー
+          <code>1</code>（または <code>3</code>）を押し直す</strong>のを癖にして、左上の表示が「透視投影」になっていないか目視で確認する。
+        </p>
+
+        <h3>横から見ると断面が斜めに歪んでいる</h3>
+        <p>
+          正面から見て手前の頂点だけを動かすと、<strong>裏側の頂点が取り残される</strong>のが原因。<code>Alt+Z</code>
+          でX線表示にし、ボックス選択（<code>B</code>）で手前と奥をまとめて選択してから動かす。
+        </p>
+
+        <h3>1点ずつ直していて「もぐら叩き」になる</h3>
+        <div class="scroll-x">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">手法</th>
+                <th scope="col">効果</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">ミラーモディファイア＋クリッピング</th>
+                <td>片側だけ作業すればよい。作業量が半分になり、左右非対称のズレも起きない</td>
+              </tr>
+              <tr>
+                <th scope="row">プロポーショナル編集（<code>O</code>）</th>
+                <td>
+                  周囲ごと滑らかに動かす
+                  <span class="ui">変形中にホイールで半径を調整</span>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">大きい形から先に</th>
+                <td>
+                  まず外周シルエット（輪郭）のループだけを合わせる → 内側は後。細部から始めると何度でもやり直しになる
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">サブディビジョンのリアルタイムをオフ</th>
+                <td>素のケージで形を作り、ときどきオンで確認する</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section>
+        <h2><span class="lead">Recap</span>覚えておくこと</h2>
+        <blockquote class="manual">
+          <p>
+            <strong>一番のコツは「どのビューがどの軸を担当するか決めること」。</strong>
+          </p>
+          <p><strong>横ビューは奥行き（Y）専任。高さは正面の仕事。</strong></p>
+        </blockquote>
+      </section>
+
+      <section>
+        <h2><span class="lead">See also</span>関連</h2>
+        <ul class="ticks">
+          <li>
+            <strong>サブディビジョンを後から足して整える理由</strong>
+            <p>リアルタイムをオフにして素のケージで作る作法の背景。</p>
+          </li>
+          <li>
+            <strong>編集モードで頂点が面に埋まって見える</strong>
+          </li>
+          <li>
+            <strong>テンキー1のあとに5を押さないと真横にならない</strong>
+            <p>正投影／透視投影の切り替わり。</p>
+          </li>
+          <li>
+            <strong>曲がった角・反り屋根を作る（シンプル変形）</strong>
+            <p>プロポーショナル編集の詳細。</p>
+          </li>
+          <li><strong>オイラー角と回転モード</strong></li>
+        </ul>
+        <p class="source">
+          出典：Blender 公式マニュアル（軸拘束・平面ロック・Quad View・Auto Perspective の定義）、および『BLENDERでアニメ絵キャラクターを作ろう！モデリングの巻』Step 04（辺ループ選択＋拡縮）
+        </p>
+      </section>
+    </main>
+  </body>
+</html>
