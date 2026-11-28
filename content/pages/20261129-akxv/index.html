@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>人体モデリングのトポロジー（変形に強い頂点配置）</title>
+    <style>
+      /* ------------------------------------------------------------------
+         雛形のトークンを土台に、結論ボックス・比較表・番号リスト・注記だけ足す。
+         足した色は明色・暗色の両方に定義する。
+         ------------------------------------------------------------------ */
+      :root {
+        --bg: #fbfaf9;
+        --fg: #1c1a18;
+        --fg-muted: #6b645d;
+        --border: #e3dfdb;
+        --accent: #b4551f;
+        --code-bg: #f3f1ef;
+
+        --border-soft: #edeae7;
+        --accent-ink: #8c4218;
+        --accent-bg: #f8eee6;
+        --accent-line: #e4c3ad;
+
+        --bad-ink: #9a3328;
+        --good-ink: #2f6b46;
+
+        --font-body:
+          ui-sans-serif, system-ui, -apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP',
+          Meiryo, sans-serif;
+        --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+        --measure: 40rem;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #17161a;
+          --fg: #eceaf0;
+          --fg-muted: #a39fab;
+          --border: #322f38;
+          --accent: #e8925c;
+          --code-bg: #26252b;
+
+          --border-soft: #292730;
+          --accent-ink: #f2ae7e;
+          --accent-bg: #2e2117;
+          --accent-line: #5a3d29;
+
+          --bad-ink: #f0918a;
+          --good-ink: #88c9a3;
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background-color: var(--bg);
+        color: var(--fg);
+        font-family: var(--font-body);
+        line-height: 1.85;
+        font-size: 16px;
+        -webkit-font-smoothing: antialiased;
+      }
+      main {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 40px 24px 96px;
+      }
+
+      h1,
+      h2,
+      h3 {
+        line-height: 1.4;
+        letter-spacing: -0.01em;
+      }
+      h1 {
+        font-size: 1.75rem;
+        margin: 0 0 1.25rem;
+        text-wrap: balance;
+      }
+      .standfirst {
+        max-width: var(--measure);
+        color: var(--fg-muted);
+        font-size: 1.02rem;
+        margin: 0;
+      }
+      .rule {
+        height: 1px;
+        background: linear-gradient(to right, var(--accent) 0 3.5rem, var(--border) 3.5rem 100%);
+        margin-top: 2.5rem;
+      }
+      section {
+        margin-top: 3rem;
+      }
+      h2 {
+        font-size: 1.25rem;
+        margin: 2.5rem 0 0.75rem;
+        padding-bottom: 0.4rem;
+        border-bottom: 1px solid var(--border);
+      }
+      section > h2:first-child {
+        margin-top: 0;
+      }
+      h2 .lead {
+        display: block;
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        font-weight: 400;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--fg-muted);
+        margin-bottom: 0.4rem;
+      }
+      h3 {
+        font-size: 1rem;
+        margin: 2rem 0 0.5rem;
+      }
+      p {
+        max-width: var(--measure);
+        margin: 0 0 1.1rem;
+      }
+      code {
+        font-family: var(--font-mono);
+        font-size: 0.9em;
+        background: var(--code-bg);
+        padding: 0.15em 0.4em;
+        border-radius: 4px;
+        overflow-wrap: anywhere;
+      }
+      pre,
+      .scroll-x {
+        overflow-x: auto;
+        max-width: 100%;
+      }
+      pre {
+        background: var(--code-bg);
+        padding: 1rem;
+        border-radius: 8px;
+        line-height: 1.9;
+        font-size: 0.85rem;
+      }
+      pre code {
+        background: none;
+        padding: 0;
+        font-size: 1em;
+      }
+      .scroll-x {
+        margin: 1.4rem 0;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        min-width: 36rem;
+        font-size: 0.93rem;
+      }
+      table.wide {
+        min-width: 46rem;
+      }
+      th,
+      td {
+        border: 1px solid var(--border);
+        padding: 0.55rem 0.7rem;
+        text-align: left;
+        vertical-align: top;
+        line-height: 1.7;
+      }
+      th {
+        background: var(--code-bg);
+      }
+      tbody th {
+        font-weight: 700;
+      }
+      .ui {
+        display: block;
+        color: var(--fg-muted);
+        font-size: 0.88em;
+        line-height: 1.7;
+      }
+      .ok {
+        color: var(--good-ink);
+        font-weight: 700;
+      }
+      .ng {
+        color: var(--bad-ink);
+        font-weight: 700;
+      }
+      figure {
+        margin: 1.5rem 0;
+      }
+      figcaption {
+        max-width: var(--measure);
+        color: var(--fg-muted);
+        font-size: 0.85rem;
+        margin-top: 0.5rem;
+      }
+      img,
+      svg {
+        max-width: 100%;
+        height: auto;
+      }
+
+      /* 結論そのもの */
+      .verdict {
+        margin: 1.5rem 0 0;
+        padding: 1.4rem 1.5rem;
+        background: var(--accent-bg);
+        border: 1px solid var(--accent-line);
+        border-radius: 10px;
+        color: var(--accent-ink);
+      }
+      .verdict .big {
+        display: block;
+        font-size: 1.1rem;
+        line-height: 1.6;
+        font-weight: 700;
+      }
+      .verdict ul {
+        margin: 0.8rem 0 0;
+        padding-left: 1.2rem;
+      }
+      .verdict li {
+        margin-bottom: 0.3rem;
+      }
+
+      /* 番号付き手順。記号は absolute で置き、li 本体を grid にしない */
+      ol.steps {
+        max-width: var(--measure);
+        list-style: none;
+        margin: 1.2rem 0;
+        padding: 0;
+        counter-reset: step;
+      }
+      ol.steps > li {
+        counter-increment: step;
+        position: relative;
+        padding-left: calc(1.7rem + 0.9rem);
+        margin-bottom: 0.9rem;
+        line-height: 1.75;
+      }
+      ol.steps > li::before {
+        content: counter(step);
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1.7rem;
+        height: 1.7rem;
+        border-radius: 50%;
+        background: var(--code-bg);
+        border: 1px solid var(--border);
+        text-align: center;
+        line-height: 1.7rem;
+        font-size: 0.85rem;
+        font-weight: 700;
+        color: var(--accent-ink);
+      }
+
+      ul.ticks {
+        max-width: var(--measure);
+        list-style: none;
+        margin: 1.2rem 0;
+        padding: 0;
+      }
+      ul.ticks > li {
+        position: relative;
+        padding-left: 1.1rem;
+        margin-bottom: 0.9rem;
+        line-height: 1.75;
+      }
+      ul.ticks > li::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 0.85em;
+        width: 6px;
+        height: 1px;
+        background: var(--fg-muted);
+      }
+      ul.ticks > li p {
+        margin: 0.2rem 0 0;
+        max-width: none;
+        font-size: 0.93rem;
+        color: var(--fg-muted);
+      }
+
+      .note {
+        max-width: var(--measure);
+        margin: 1.4rem 0;
+        padding: 0.9rem 1.1rem;
+        background: var(--code-bg);
+        border: 1px solid var(--border-soft);
+        border-radius: 8px;
+        font-size: 0.93rem;
+      }
+      .note p {
+        margin: 0;
+        max-width: none;
+      }
+      .note p + p {
+        margin-top: 0.6rem;
+      }
+
+      @media (max-width: 640px) {
+        main {
+          padding: 32px 16px 80px;
+        }
+        .verdict {
+          padding: 1.15rem 1.2rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>人体モデリングのトポロジー（変形に強い頂点配置）</h1>
+        <p class="standfirst">
+          「きれいなトポロジー」は頂点が均等なことではなく、<strong>曲がる・伸びる・縮む方向に辺が流れていること</strong>。迷ったら「全部クアッド」「流れに沿ってループ」「曲がる場所だけ密に」の3原則に戻る。
+        </p>
+      </header>
+
+      <div class="rule"></div>
+
+      <div class="verdict">
+        <span class="big">結論：この3つを守れば、曲げたときの破綻の大半は防げる。</span>
+        <ul>
+          <li><strong>四角ポリゴン（クアッド）だけで組む。</strong>三角・N-gon は変形でつまみ・凹み・陰影の乱れの原因になる</li>
+          <li><strong>筋肉や動きに沿ってループを流す。</strong>目・口は同心円、腕・脚・指・首・胴は輪切り方向の筒状ループ</li>
+          <li><strong>曲がる場所（関節）には辺を足し、曲がらない場所は粗くていい。</strong>密度の差はポールでつなぐ</li>
+        </ul>
+      </div>
+
+      <section>
+        <h2><span class="lead">Compare</span>比較：どちらを選ぶか</h2>
+        <div class="scroll-x">
+          <table class="wide">
+            <thead>
+              <tr>
+                <th scope="col">項目</th>
+                <th scope="col">選ぶ</th>
+                <th scope="col">避ける</th>
+                <th scope="col">理由</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">ポリゴンの形</th>
+                <td><strong>四角（クアッド）</strong></td>
+                <td>三角・N-gon<span class="ui">曲がる場所では</span></td>
+                <td>サブディビジョンや変形でつまみ・凹み・陰影の乱れが出る。ループカット／ループ選択も通らなくなる</td>
+              </tr>
+              <tr>
+                <th scope="row">関節のループ本数</th>
+                <td><strong>3本以上</strong></td>
+                <td>1本</td>
+                <td>1本だと曲げたときにペシャンコに潰れる（キャンディラッパー現象の一因）</td>
+              </tr>
+              <tr>
+                <th scope="row">ポールの置き場所</th>
+                <td>平らで動きの少ない場所<span class="ui">頬・肩の上・胸の横など</span></td>
+                <td>よく曲がる場所<span class="ui">関節の真上・口角の動く部分</span></td>
+                <td>ポールは流れの向きや密度を変えるために必要だが、曲がる場所に置くと変形時に破綻しやすい</td>
+              </tr>
+              <tr>
+                <th scope="row">モデリング姿勢</th>
+                <td><strong>Aポーズ</strong><span class="ui">腕を45°ほど下げる</span></td>
+                <td>Tポーズ<span class="ui">腕を真横に伸ばす</span></td>
+                <td>Aポーズの方が肩の変形が自然になりやすく、最近はこちらが主流</td>
+              </tr>
+              <tr>
+                <th scope="row">頂点密度</th>
+                <td>曲がる場所だけ密に<span class="ui">顔・手・関節</span></td>
+                <td>全体を均一に細かくする</td>
+                <td>均一に細かくする必要はない。密度差はポールでつなげば粗い場所と密な場所を両立できる</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section>
+        <h2><span class="lead">Why</span>判断の根拠：曲げたときに起きる不具合</h2>
+        <p>
+          3原則を外すと、具体的にどう壊れるか。動かして初めて気づく不具合はだいたいこの5パターンに収まる。
+        </p>
+        <div class="scroll-x">
+          <table class="wide">
+            <thead>
+              <tr>
+                <th scope="col">症状</th>
+                <th scope="col">原因</th>
+                <th scope="col">対策</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">肘・膝が曲げると潰れて細くなる</th>
+                <td>ループが足りない／位置がずれている</td>
+                <td>関節に3本ループ。曲がる内側は辺が詰まり外側は伸びるので、外側に少し余裕を持たせる</td>
+              </tr>
+              <tr>
+                <th scope="row">手首や前腕をひねると雑巾絞りのようになる（キャンディラッパー）</th>
+                <td>1本のボーンで回転を受けている</td>
+                <td>前腕にツイスト用のボーン／ループを均等に入れる。<code>Preserve Volume</code> やボーンの分割（B-Bone）も有効</td>
+              </tr>
+              <tr>
+                <th scope="row">肩を上げると変にへこむ</th>
+                <td>肩のループが単純な輪で、脇〜胸に流れが繋がっていない</td>
+                <td>胸→肩→背中に流れるループに組み直す。腕の付け根を単純な円にしない</td>
+              </tr>
+              <tr>
+                <th scope="row">口を開けると口角が裂けるように歪む</th>
+                <td>口周りが同心円になっていない／ポールが口角にある</td>
+                <td>口輪筋に沿ったループにしてポールを外へ逃がす</td>
+              </tr>
+              <tr>
+                <th scope="row">表面に変なシワ・陰影が出る</th>
+                <td>三角・N-gon、ポールの位置</td>
+                <td>クアッド化、ポールを平らな場所へ</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <figure>
+          <svg
+            viewBox="0 0 600 220"
+            role="img"
+            aria-label="関節のエッジループ本数による曲げ結果の違いの図。左はループが1本だけの筒で、曲げると曲がり角が急に細くくびれる。右はループが3本ある筒で、曲げても外側に体積が残り太さを保つ"
+          >
+            <g fill="currentColor" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14">
+              <text x="20" y="22" font-weight="700">ループ1本</text>
+              <text x="330" y="22" font-weight="700">ループ3本</text>
+            </g>
+            <g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+              <path d="M40,150 C40,110 70,100 110,100 L170,100 C210,100 230,120 230,150 L230,175 C230,145 215,128 170,128 L120,128 C95,128 80,135 80,150 C80,165 100,175 140,175 L190,175 C210,175 220,165 220,150" />
+            </g>
+            <g fill="none" stroke="currentColor" stroke-width="1.3" opacity="0.65">
+              <path d="M130,122 L125,178" />
+            </g>
+            <text x="20" y="208" font-size="12.5" opacity="0.8" fill="currentColor">
+              折れ目1本に全部の変形が集中 → くびれる
+            </text>
+
+            <g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+              <path d="M350,150 C350,105 385,92 430,92 L480,92 C525,92 548,115 548,150 L548,180 C548,142 528,120 480,120 L435,120 C400,120 385,130 385,150 C385,170 405,182 445,182 L495,182 C518,182 530,168 530,150" />
+            </g>
+            <g fill="none" stroke="currentColor" stroke-width="1.3" opacity="0.65">
+              <path d="M418,98 L395,172" />
+              <path d="M443,96 L412,178" />
+              <path d="M470,94 L432,181" />
+            </g>
+            <text x="330" y="208" font-size="12.5" opacity="0.8" fill="currentColor">
+              3本に分散して曲がる → 外側の体積が残る
+            </text>
+          </svg>
+          <figcaption>
+            曲がる量を1本のループに集中させるか、3本に分散させるかの違い。右のほうが曲げても太さが残る。
+          </figcaption>
+        </figure>
+      </section>
+
+      <section>
+        <h2><span class="lead">Reference</span>部位ごとのループの流れ</h2>
+        <div class="scroll-x">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">部位</th>
+                <th scope="col">ループの流れ</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">目</th>
+                <td>目の周りを同心円状に囲む（眼輪筋）</td>
+              </tr>
+              <tr>
+                <th scope="row">口</th>
+                <td>口の周りを同心円状に囲む（口輪筋）。表情を作るとき必須</td>
+              </tr>
+              <tr>
+                <th scope="row">鼻〜口角</th>
+                <td>ほうれい線に沿ったループ</td>
+              </tr>
+              <tr>
+                <th scope="row">腕・脚・指・首・胴</th>
+                <td>筒状に横向きのループ（輪切り方向）＋縦の流れ</td>
+              </tr>
+              <tr>
+                <th scope="row">肩</th>
+                <td>胸〜肩〜背中へ流れるループ（三角筋を意識）。腕の付け根を単純な円にしない</td>
+              </tr>
+              <tr>
+                <th scope="row">股関節・お尻</th>
+                <td>お尻の丸みと脚の付け根で流れを分ける</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="note">
+          <p>
+            <strong>密度の配分：</strong>密にする＝顔（目・口）、手、関節。粗くてよい＝太もも・すね・胴の平らな部分。全体を均一に細かくする必要はなく、密度差は<a href="#pole">ポール</a>でつなぐ。
+          </p>
+        </div>
+      </section>
+
+      <section id="pole">
+        <h2><span class="lead">Pole</span>ポール（極）の扱い</h2>
+        <p>
+          ポール＝4本以外の辺が集まる頂点（3本＝E-pole、5本＝N-pole など）。完全になくすことはできず、流れの向きを変える・密度を変えるために<strong>必要なもの</strong>。
+        </p>
+        <ul class="ticks">
+          <li>
+            <strong>よく曲がる場所（関節の真上、口角の動く部分）には置かない</strong>
+          </li>
+          <li>
+            <strong>平らで動きの少ない場所（頬、肩の上、胸の横など）に逃がす</strong>
+          </li>
+          <li>
+            <strong>6本以上集まる頂点は避ける</strong>
+          </li>
+        </ul>
+      </section>
+
+      <section>
+        <h2><span class="lead">Rejected</span>保留した選択肢</h2>
+        <div class="scroll-x">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">選択肢</th>
+                <th scope="col">保留した理由</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">三角ポリゴンを多用する</th>
+                <td>曲がらない平らな場所に限れば問題ない。ゲーム用の最終データはどうせ三角化されるので、そこは気にしなくてよい。ただし曲がる場所で使うと変形が破綻する</td>
+              </tr>
+              <tr>
+                <th scope="row">スカルプトで作ったメッシュのままにする</th>
+                <td>原則に沿ったループの流れになっていないことが多い。<strong>リトポロジー</strong>（原則に沿って作り直す）が定番</td>
+              </tr>
+              <tr>
+                <th scope="row">Tポーズでモデリングする</th>
+                <td>一般的な方法ではあるが、肩の変形が不自然になりやすい。最近はAポーズが主流</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section>
+        <h2><span class="lead">Workflow</span>作業の流れ（おすすめ）</h2>
+        <ol class="steps">
+          <li><strong>低ポリでシルエットとループの流れを決める。</strong>ここが一番大事</li>
+          <li>ミラーモディファイアで左右対称に作る</li>
+          <li>サブディビジョンサーフェスで滑らかさを確認</li>
+          <li>簡単なボーンを入れて<strong>実際に曲げてテスト</strong>し、崩れる箇所のループを直す</li>
+          <li>その後にディテールを足す</li>
+        </ol>
+      </section>
+
+      <section>
+        <h2><span class="lead">Check</span>確認のコツ</h2>
+        <ul class="ticks">
+          <li>
+            <strong>既存の人体ベースメッシュのワイヤーフレームを観察する</strong>
+            <p>「face topology」「body topology」で画像検索すると、目・口の同心円や肩の流れがよくわかる</p>
+          </li>
+          <li>
+            <strong>顔のループ選択（<code>Alt</code>＋クリック）が目や口の周りを一周するか</strong>
+            <p>一周すればループが正しく流れている確認になる</p>
+          </li>
+        </ul>
+      </section>
+
+      <section>
+        <h2><span class="lead">See also</span>関連</h2>
+        <ul class="ticks">
+          <li><strong>サブディビジョンを後から足して整える理由</strong></li>
+          <li><strong>削除と溶解の違い（ループカットしてから辺を消す理由）</strong></li>
+          <li><strong>リラックススライドとLoopToolsのRelax</strong></li>
+          <li><strong>ループカットで角のシャープさを制御する</strong></li>
+        </ul>
+      </section>
+    </main>
+  </body>
+</html>
