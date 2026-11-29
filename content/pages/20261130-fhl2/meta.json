@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 2,
+  "id": "20261130-fhl2",
+  "title": "Relax Slide（スカルプト）とLoopToolsのRelaxの違い",
+  "summary": "名前は似ているが別モードの別ツール。Relax Slideはスカルプトのブラシで形を保ったまま頂点を滑らせるのに対し、LoopToolsのRelaxは編集モードのアドオンで単一の辺ループをスプラインに投影して整える。リトポで頂点の流れがガタガタなときはLoopTools、スカルプトで密度が偏ったときはRelax Slideと使い分ける。",
+  "mainLabel": "Blender/モデリング",
+  "subLabels": [
+    "Blender/知識",
+    "Blender/スカルプトとペイント",
+    "Blender/アドオン"
+  ],
+  "createdAt": "2026-11-30",
+  "updatedAt": "2026-11-30",
+  "visibility": "private",
+  "links": [],
+  "source": {
+    "kind": "claude-code",
+    "file": "知識/KNOW_リラックススライドとLoopToolsのRelax.md",
+    "note": "docs/知識/KNOW_リラックススライドとLoopToolsのRelax.md を夜間取り込みでページ化したもの"
+  }
+}
