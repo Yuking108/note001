@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ミラーでクリッピングしても結合部に線が入る</title>
+    <style>
+      /* 明色パレット（既定） */
+      :root {
+        --bg: #fbfaf9;
+        --fg: #1c1a18;
+        --fg-muted: #6b645d;
+        --border: #e3dfdb;
+        --accent: #b4551f;
+        --code-bg: #f3f1ef;
+        --border-soft: #edeae7;
+
+        --font-body:
+          ui-sans-serif, system-ui, -apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP',
+          Meiryo, sans-serif;
+        --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+        --measure: 40rem;
+      }
+      /* 暗色パレット：色の定義をここだけに置かない（既定は必ず :root に持つ） */
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #17161a;
+          --fg: #eceaf0;
+          --fg-muted: #a39fab;
+          --border: #322f38;
+          --accent: #e8925c;
+          --code-bg: #26252b;
+          --border-soft: #292730;
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        /* 透明にすると iframe 越しに親の色が透けるため、必ず不透明で塗る */
+        background-color: var(--bg);
+        color: var(--fg);
+        font-family: var(--font-body);
+        line-height: 1.85;
+        font-size: 16px;
+      }
+      main {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 40px 24px 96px;
+      }
+      h1,
+      h2,
+      h3 {
+        line-height: 1.4;
+        letter-spacing: -0.01em;
+      }
+      h1 {
+        font-size: 1.75rem;
+        margin: 0 0 1.25rem;
+        text-wrap: balance;
+      }
+      .standfirst {
+        max-width: var(--measure);
+        color: var(--fg-muted);
+        font-size: 1.02rem;
+        margin: 0;
+      }
+      .rule {
+        height: 1px;
+        background: linear-gradient(to right, var(--accent) 0 3.5rem, var(--border) 3.5rem 100%);
+        margin-top: 2.5rem;
+      }
+      section {
+        margin-top: 3rem;
+      }
+      h2 {
+        font-size: 1.25rem;
+        margin: 2.5rem 0 0.75rem;
+        padding-bottom: 0.4rem;
+        border-bottom: 1px solid var(--border);
+      }
+      section > h2:first-child {
+        margin-top: 0;
+      }
+      h2 .lead {
+        display: block;
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        font-weight: 400;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--fg-muted);
+        margin-bottom: 0.4rem;
+      }
+      h3 {
+        font-size: 1rem;
+        margin: 2rem 0 0.5rem;
+      }
+      p {
+        max-width: var(--measure);
+        margin: 0 0 1.1rem;
+      }
+      a {
+        color: var(--accent);
+      }
+      code {
+        font-family: var(--font-mono);
+        font-size: 0.9em;
+        background: var(--code-bg);
+        padding: 0.15em 0.4em;
+        border-radius: 4px;
+        /* 長いパスや URL でも折り返す。1語のために文書全体が横に伸びるのを防ぐ */
+        overflow-wrap: anywhere;
+      }
+      /* 広い要素はそれぞれの内側でスクロールさせ、文書本体は横に伸ばさない */
+      pre,
+      .scroll-x {
+        overflow-x: auto;
+        max-width: 100%;
+      }
+      pre {
+        background: var(--code-bg);
+        padding: 1rem;
+        border-radius: 8px;
+        line-height: 1.6;
+      }
+      pre code {
+        background: none;
+        padding: 0;
+      }
+      .scroll-x {
+        margin: 1.4rem 0;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        /* 日本語の本文が入る表。これより狭いと1列が数文字まで潰れて縦書きのように読めなくなる */
+        min-width: 36rem;
+        font-size: 0.95rem;
+      }
+      th,
+      td {
+        border: 1px solid var(--border);
+        padding: 0.55rem 0.7rem;
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        background: var(--code-bg);
+      }
+      tbody th {
+        font-weight: 700;
+      }
+      figure {
+        margin: 1.5rem 0;
+      }
+      figcaption {
+        color: var(--fg-muted);
+        font-size: 0.85rem;
+        margin-top: 0.5rem;
+      }
+      img,
+      svg {
+        max-width: 100%;
+        height: auto;
+      }
+
+      /* 番号付き手順。li を flex/grid にすると strong/code を挟んだ瞬間に崩れるため、
+         番号は position: absolute で置き、本文側は padding-left で空ける */
+      ol.steps {
+        list-style: none;
+        margin: 1.2rem 0;
+        padding: 0;
+        counter-reset: step;
+      }
+      ol.steps > li {
+        counter-increment: step;
+        position: relative;
+        padding-left: calc(1.7rem + 0.9rem);
+        margin-bottom: 1.1rem;
+        line-height: 1.8;
+      }
+      ol.steps > li::before {
+        content: counter(step);
+        position: absolute;
+        left: 0;
+        top: 0.05em;
+        width: 1.7rem;
+        height: 1.7rem;
+        border-radius: 999px;
+        background: var(--code-bg);
+        color: var(--accent);
+        border: 1px solid var(--border);
+        font-size: 0.8rem;
+        font-weight: 700;
+        text-align: center;
+        line-height: 1.6rem;
+      }
+      ol.steps > li p {
+        margin: 0.3rem 0 0;
+        max-width: none;
+      }
+
+      .note {
+        max-width: var(--measure);
+        margin: 1.4rem 0;
+        padding: 0.9rem 1.1rem;
+        background: var(--code-bg);
+        border: 1px solid var(--border-soft);
+        border-radius: 8px;
+        font-size: 0.93rem;
+      }
+      .note p {
+        margin: 0;
+        max-width: none;
+      }
+
+      @media (max-width: 640px) {
+        main {
+          padding: 32px 16px 80px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>ミラーでクリッピングしても結合部に線が入る</h1>
+        <p class="standfirst">
+          <strong>ミラー面側の端に「ふたの面」が残っていると、ミラーしたときに左右の面が背中合わせで重なり、非多様体になって線が出る。</strong>
+          クリッピングもマージも「面」は消してくれない（頂点を溶接するだけ）ので、まずは中央側の端の面を探して削除する。これで直らない場合は、下の順に他の原因を切り分ける。
+        </p>
+      </header>
+
+      <div class="rule"></div>
+
+      <section>
+        <h2><span class="lead">Answer</span>結論：ふたの面が残っていた</h2>
+        <p>
+          今回の原因は、<strong>ミラー面側の端が「面で閉じられていた」</strong>こと。カーブから変換したオブジェクトで、カーブの「ふたを閉じる（Fill Caps）」によってできた端の面が中央側に残っていた。この面を削除したら線は消えた。
+        </p>
+
+        <h3>なぜ面が1枚あるだけで線になるのか</h3>
+        <p>
+          ミラー面の位置にふたの面があると、ミラーしたときに左右のふたが背中合わせで重なる。中央の辺を2枚の面ではなく4枚の面が共有する状態（非多様体）になり、サブディビジョンがそこで滑らかに繋がらなくなる。
+        </p>
+        <div class="scroll-x">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">現象</th>
+                <th scope="col">内容</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">非多様体になる</th>
+                <td>
+                  中央の辺を<strong>3枚以上の面が共有</strong>する。「辺は正確に2枚の面に接続しているべき」というルールが破れ、サブディビジョンがそこで滑らかに繋げられなくなる。
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">内側に余計な面が残る</th>
+                <td>
+                  2枚のふたが内部の面として残り、表面からうっすら透けて見える／Zファイティングを起こす。
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="note">
+          <p>
+            <strong>マージもクリッピングも、「面」は消してくれない。頂点を溶接するだけ。</strong>
+            だからクリッピングを入れても線が消えなかった。
+          </p>
+        </div>
+
+        <h3>対処</h3>
+        <ol class="steps">
+          <li>中央側の端にある面を選択する。</li>
+          <li><code>X</code> &gt; 面 で削除する。</li>
+        </ol>
+
+        <h3>事前に見つける方法</h3>
+        <ol class="steps">
+          <li>
+            <code>選択</code> &gt; すべてを選択（特徴） &gt; <strong>非多様体</strong>
+            ― 中央の縁が光ったらアウト（頂点・辺モードのみ）。
+          </li>
+          <li>
+            <code>選択</code> &gt; すべてを選択（特徴） &gt; <strong>内側の面</strong>
+            ― ふたが残っていればここで選ばれる。
+          </li>
+        </ol>
+      </section>
+
+      <section>
+        <h2><span class="lead">Checklist</span>他の原因（切り分け順）</h2>
+        <p>上の「ふたの面」が原因でなかった場合は、次の順に確認する。</p>
+
+        <ol class="steps">
+          <li>
+            <strong>モディファイアの「マージ」がオンか／「マージ距離」は足りているか</strong>
+            <p>
+              <code>クリッピング</code>は頂点がミラー平面を越えないようにするガードレールにすぎず、頂点を溶接するのは<code>マージ</code>の役目。マージが有効か、マージ距離（既定 0.001m）が足りているかを確認する。大きくしすぎると離れた頂点まで巻き込むので、効いたら戻す。
+            </p>
+          </li>
+          <li>
+            <strong>中央ループにクリースが入っていないか</strong>
+            <p>
+              クリースはサブディビジョンの平滑化に抵抗するので、ミラー面のちょうどその位置に角が立つ。オーバーレイ &gt; <strong>クリース</strong>で確認し、中央のループを選択して <code>Shift+E</code> &gt; <code>-1</code> で解除する（サイドバー <code>N</code> &gt; アイテム &gt; 辺データでも0にできる）。
+            </p>
+          </li>
+          <li>
+            <strong>モディファイアの順序（ミラーが上か）</strong>
+            <p>
+              <strong>ミラー → サブディビジョンサーフェス</strong>の順でないと、左右の半分が別々に丸められてから複製されるため、中央で曲率が繋がらず線や折れが出る。
+            </p>
+          </li>
+          <li>
+            <strong>中央の頂点が X=0 に乗っているか</strong>
+            <p>
+              クリッピングは「越えるのを防ぐ」だけで、すでにずれている頂点を0にスナップしない。クリッピングを後からオンにした場合、ずれたまま固定されていることがある。
+            </p>
+            <p>
+              3Dカーソルをワールド原点へ（<code>Shift+C</code>）→ ピボットポイントを「3Dカーソル」に（<code>.</code>）→ 中央のループを選択 → <code>S</code> &gt; <code>X</code> &gt; <code>0</code> &gt; <code>Enter</code> → ピボットを元に戻す。
+            </p>
+          </li>
+          <li>
+            <strong>シャープがマークされていないか</strong>
+            <p>
+              形は変わらないが法線が分断され、陰影の線だけが出る（シルエットは正常）。オーバーレイ &gt; <strong>シャープ</strong>（シアン色）で確認し、中央のループを選択して辺メニュー（<code>Ctrl+E</code>）&gt; シャープをクリア。
+            </p>
+          </li>
+          <li>
+            <strong>重複頂点がないか</strong>
+            <p>
+              中央に頂点が二重にあるとマージが効かず線になる。<code>A</code>（全選択）&gt; <code>M</code> &gt; 距離で結合。「Removed N vertices」と出たらそれが原因。
+            </p>
+          </li>
+          <li>
+            <strong>オブジェクトの原点がミラー面からずれていないか</strong>
+            <p>
+              原点がずれているとミラー平面自体が意図した位置にない。辺を選択して「カーソル→選択物」で3Dカーソルを辺の中心に置き、原点を設定メニューから「原点を3Dカーソルへ移動」。別案として、エンプティをミラーオブジェクトとして使い正しい位置に動かす方法もある。
+            </p>
+          </li>
+        </ol>
+      </section>
+
+      <section>
+        <h2><span class="lead">Prevention</span>再発防止</h2>
+        <p>
+          ミラーを使うなら、<strong>ミラー面側は必ず「開いた縁」</strong>にしておく。ふたを閉じるのはミラーを適用したあと（あるいは反対側の端だけ）。
+        </p>
+        <div class="scroll-x">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">作り方</th>
+                <th scope="col">注意点</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">カーブから変換した</th>
+                <td>
+                  カーブのジオメトリにある「ふたを閉じる（Fill Caps）」をオフにする。または変換後に中央側の面を削除する。
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">押し出しで作った</th>
+                <td><code>E</code> で押し出した先に面ができていることがある。中央側は開けておく。</td>
+              </tr>
+              <tr>
+                <th scope="row">円柱などのプリミティブ</th>
+                <td>ふたのタイプが「Nゴン」だと端に面がある。ミラー面側は削除する。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
