@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 2,
+  "id": "20261203-5irz",
+  "title": "レンダリングで「出力先を設定してください」と出る（Needs Output）",
+  "summary": "エラーではなく、レンダーキューの「Output To」が Not yet specified のままという確認。出力先の保存場所とファイル名を指定すれば、ステータスが Queued になってレンダリングできる。キュー内に未指定の項目が1つでも残っていると同じダイアログが出る。",
+  "mainLabel": "After Effects/レンダリングと書き出し",
+  "subLabels": [
+    "After Effects/Q&A"
+  ],
+  "createdAt": "2026-12-03",
+  "updatedAt": "2026-12-03",
+  "visibility": "private",
+  "links": [],
+  "source": {
+    "kind": "claude-code",
+    "file": "AfterEffects/Q&A/Q&A_レンダリングで出力先が未指定（Needs Output）.md",
+    "note": "docs/AfterEffects/Q&A/Q&A_レンダリングで出力先が未指定（Needs Output）.md を夜間取り込みでページ化したもの"
+  }
+}

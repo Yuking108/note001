@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>レンダリングで「出力先を設定してください」と出る（Needs Output）</title>
+    <style>
+      /* 明色パレット（既定） */
+      :root {
+        --bg: #fbfaf9;
+        --fg: #1c1a18;
+        --fg-muted: #6b645d;
+        --border: #e3dfdb;
+        --accent: #b4551f;
+        --code-bg: #f3f1ef;
+        --border-soft: #edeae7;
+
+        --font-body:
+          ui-sans-serif, system-ui, -apple-system, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP',
+          Meiryo, sans-serif;
+        --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+        --measure: 40rem;
+      }
+      /* 暗色パレット：色の定義をここだけに置かない（既定は必ず :root に持つ） */
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #17161a;
+          --fg: #eceaf0;
+          --fg-muted: #a39fab;
+          --border: #322f38;
+          --accent: #e8925c;
+          --code-bg: #26252b;
+          --border-soft: #292730;
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        /* 透明にすると iframe 越しに親の色が透けるため、必ず不透明で塗る */
+        background-color: var(--bg);
+        color: var(--fg);
+        font-family: var(--font-body);
+        line-height: 1.85;
+        font-size: 16px;
+      }
+      main {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 40px 24px 96px;
+      }
+      h1,
+      h2,
+      h3 {
+        line-height: 1.4;
+        letter-spacing: -0.01em;
+      }
+      h1 {
+        font-size: 1.75rem;
+        margin: 0 0 1.25rem;
+        text-wrap: balance;
+      }
+      .standfirst {
+        max-width: var(--measure);
+        color: var(--fg-muted);
+        font-size: 1.02rem;
+        margin: 0;
+      }
+      .rule {
+        height: 1px;
+        background: linear-gradient(to right, var(--accent) 0 3.5rem, var(--border) 3.5rem 100%);
+        margin-top: 2.5rem;
+      }
+      section {
+        margin-top: 3rem;
+      }
+      h2 {
+        font-size: 1.25rem;
+        margin: 2.5rem 0 0.75rem;
+        padding-bottom: 0.4rem;
+        border-bottom: 1px solid var(--border);
+      }
+      section > h2:first-child {
+        margin-top: 0;
+      }
+      h2 .lead {
+        display: block;
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        font-weight: 400;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--fg-muted);
+        margin-bottom: 0.4rem;
+      }
+      h3 {
+        font-size: 1rem;
+        margin: 2rem 0 0.5rem;
+      }
+      p {
+        max-width: var(--measure);
+        margin: 0 0 1.1rem;
+      }
+      a {
+        color: var(--accent);
+      }
+      code {
+        font-family: var(--font-mono);
+        font-size: 0.9em;
+        background: var(--code-bg);
+        padding: 0.15em 0.4em;
+        border-radius: 4px;
+        /* 長いパスや URL でも折り返す。1語のために文書全体が横に伸びるのを防ぐ */
+        overflow-wrap: anywhere;
+      }
+      /* 広い要素はそれぞれの内側でスクロールさせ、文書本体は横に伸ばさない */
+      pre,
+      .scroll-x {
+        overflow-x: auto;
+        max-width: 100%;
+      }
+      pre {
+        background: var(--code-bg);
+        padding: 1rem;
+        border-radius: 8px;
+        line-height: 1.6;
+        font-size: 0.85rem;
+      }
+      pre code {
+        background: none;
+        padding: 0;
+        overflow-wrap: normal;
+      }
+      .scroll-x {
+        margin: 1.4rem 0;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        /* 日本語の本文が入る表。これより狭いと1列が数文字まで潰れて縦書きのように読めなくなる。
+           はみ出す分は .scroll-x の内側で横スクロールさせる */
+        min-width: 36rem;
+        font-size: 0.95rem;
+      }
+      th,
+      td {
+        border: 1px solid var(--border);
+        padding: 0.55rem 0.7rem;
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        background: var(--code-bg);
+      }
+      tbody th {
+        font-weight: 700;
+      }
+      ul {
+        max-width: var(--measure);
+        margin: 0 0 1.1rem;
+        padding-left: 1.4rem;
+      }
+      li {
+        margin-bottom: 0.4rem;
+      }
+
+      /* 番号付き手順。番号は position: absolute で置き、本文側は padding-left で空ける */
+      ol.steps {
+        list-style: none;
+        margin: 1.2rem 0;
+        padding: 0;
+        counter-reset: step;
+      }
+      ol.steps > li {
+        counter-increment: step;
+        position: relative;
+        padding-left: calc(1.7rem + 0.9rem);
+        margin-bottom: 1.1rem;
+        line-height: 1.8;
+      }
+      ol.steps > li::before {
+        content: counter(step);
+        position: absolute;
+        left: 0;
+        top: 0.05em;
+        width: 1.7rem;
+        height: 1.7rem;
+        border-radius: 999px;
+        background: var(--code-bg);
+        color: var(--accent);
+        border: 1px solid var(--border);
+        font-size: 0.8rem;
+        font-weight: 700;
+        text-align: center;
+        line-height: 1.6rem;
+      }
+      ol.steps > li p {
+        margin: 0.3rem 0 0;
+        max-width: none;
+      }
+
+      .note {
+        max-width: var(--measure);
+        margin: 1.4rem 0;
+        padding: 0.9rem 1.1rem;
+        background: var(--code-bg);
+        border: 1px solid var(--border-soft);
+        border-radius: 8px;
+        font-size: 0.93rem;
+      }
+      .note p {
+        margin: 0;
+        max-width: none;
+      }
+
+      @media (max-width: 640px) {
+        main {
+          padding: 32px 16px 80px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>レンダリングで「出力先を設定してください」と出る（Needs Output）</h1>
+        <p class="standfirst">
+          <strong>エラーではなく「保存先がまだ決まっていない」という確認。</strong>
+          レンダーキュー項目の <code>Output To</code> が <code>Not yet specified</code> のままなのが原因なので、そこをクリックして保存先とファイル名を指定すればよい。ステータスが <code>Needs Output</code> → <code>Queued</code> に変われば直っている。
+        </p>
+      </header>
+
+      <div class="rule"></div>
+
+      <section>
+        <h2><span class="lead">Answer</span>結論：Output To を指定する</h2>
+        <p>
+          ダイアログの文言は <em>In order to render, you must set the destination of your output module(s).</em>（出力モジュールの出力先を設定する必要があります）。レンダーキューの各項目には出力先（<code>Output To</code>）欄があり、初期状態は <code>Not yet specified</code>（未指定）。この状態でレンダリングを押すと出る。ステータス欄が <code>Needs Output</code> になっていたらこれ。
+        </p>
+
+        <h3>直し方</h3>
+        <ol class="steps">
+          <li>レンダーキューで項目の「▶」を展開する。</li>
+          <li><code>Output To:</code> の右にある青い斜体の <code>Not yet specified</code> をクリックする。</li>
+          <li>保存先フォルダとファイル名を指定して <code>保存</code> する。</li>
+          <li>レンダリングを実行する。</li>
+        </ol>
+
+        <h3>完了の確認</h3>
+        <div class="scroll-x">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">項目</th>
+                <th scope="col">設定前</th>
+                <th scope="col">設定後</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Status</th>
+                <td><code>Needs Output</code></td>
+                <td><strong><code>Queued</code></strong></td>
+              </tr>
+              <tr>
+                <th scope="row">左端の Render チェックボックス</th>
+                <td>空</td>
+                <td><strong>自動でチェックが入る</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>ステータスが <code>Queued</code> に変わっていればOK。</p>
+      </section>
+
+      <section>
+        <h2><span class="lead">Checklist</span>設定したのにまた出るとき（切り分け順）</h2>
+
+        <h3>1. キューに未指定の項目が他に残っていないか</h3>
+        <p>
+          キューに複数の項目があると、<strong>1つでも未指定なら同じダイアログが出る</strong>。
+        </p>
+        <pre><code>1  YUUKI_tate_30fps   Needs Output   ← これを設定しても…
+2  YUUKI_yoko_30fps   Needs Output   ← こっちが残っていると出る</code></pre>
+        <ul>
+          <li>キューを上から全部確認する。</li>
+          <li>不要な項目は、チェックボックスを外すか、選択して <code>Delete</code> で削除する。</li>
+          <li>過去にレンダリング済みの項目が残っていることも多い。</li>
+        </ul>
+
+        <h3>2. 出力モジュールの方をいじっていないか</h3>
+        <div class="scroll-x">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">項目</th>
+                <th scope="col">意味</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Output Module（出力モジュール）</th>
+                <td><strong>形式</strong>の設定（H.264 / QuickTime / 連番PNG、ビットレートなど）</td>
+              </tr>
+              <tr>
+                <th scope="row">Output To（出力先）</th>
+                <td><strong>保存場所とファイル名</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          <code>H.264 - Match Render Settings - 15 Mbps</code> の青文字を開いても保存場所は決まらない。触るのは右側の <code>Output To</code>。
+        </p>
+        <pre><code>Output Module: ▼ H.264 - Match Render Settings - 15 Mbps  ＋ －   Output To: ▼ Not yet specified
+                 ↑ 「形式」の設定（触らない）                              ↑ ここをクリック</code></pre>
+
+        <h3>3. 毎回「未指定」に戻る場合</h3>
+        <p>
+          設定したはずなのに毎回戻るなら、出力モジュールテンプレートか環境設定ファイルの破損が疑われる（Adobeコミュニティでも報告が多い症状）。
+        </p>
+      </section>
+
+      <section>
+        <h2><span class="lead">Notes</span>補足</h2>
+        <ul>
+          <li>
+            <strong>Adobe Media Encoder に送る</strong>場合（コンポジション &gt; Adobe Media Encoder キューに追加）は、AME 側で出力先を指定するのでこのダイアログは出ない。
+          </li>
+          <li>出力先に指定した<strong>外部ドライブが未接続</strong>だと、別のエラーになる。</li>
+        </ul>
+      </section>
+    </main>
+  </body>
+</html>
