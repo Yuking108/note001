@@ -239,7 +239,7 @@ reference_slug="$(ls -1 content/pages | tail -1)"
 
 while IFS=$'\t' read -r md_file src_path app folder; do
   [ -n "$md_file" ] || continue
-  log "--- $md_file（$app）---"
+  log "--- ${md_file} (${app}) ---"
 
   # 原文をリポジトリに取り込む。以降はリポジトリ内のコピーだけを見る
   # （claude に iCloud 配下へのアクセスを許可せずに済む）。
