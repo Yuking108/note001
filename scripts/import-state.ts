@@ -13,7 +13,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { IMPORT_STATE_FILE, VAULT_DIR } from './paths';
+import { IMPORT_STATE_FILE, resolveVaultFile } from './paths';
 
 export type SkipRecord = {
   /** 見送った時点の md の更新時刻。これが変わっていれば候補に戻す */
@@ -47,8 +47,8 @@ export function saveState(state: ImportState): void {
 }
 
 function mtimeOf(file: string): number {
-  const full = path.join(VAULT_DIR, file);
-  return fs.existsSync(full) ? fs.statSync(full).mtimeMs : 0;
+  const full = resolveVaultFile(file);
+  return full !== undefined && fs.existsSync(full) ? fs.statSync(full).mtimeMs : 0;
 }
 
 function main(): void {

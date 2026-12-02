@@ -158,24 +158,32 @@ fi
 
 # --- iCloud の実体を落とす ----------------------------------------------
 
-VAULT="$(ts scripts/pending.ts --vault)"
-[ -d "$VAULT" ] || abort "取り込み元が見つかりません: $VAULT"
-log "取り込み元: $VAULT"
+# 取り込み元は複数ある（Blender / After Effects）。1つずつ確かめる
+VAULTS="$(ts scripts/pending.ts --vault)"
+[ -n "$VAULTS" ] || abort "取り込み元の一覧を取れませんでした"
 
-# 中身を1バイト読めるか確かめる。
-# iCloud Drive は TCC の保護下にあり、フォルダの一覧は取れても**ファイルの中身は読めない**
-# ことがある（launchd 配下の bash にフルディスクアクセスが無い場合）。
-# ここで気づかないと「毎晩 全件失敗」を静かに繰り返す
-# md はフォルダの中にあるので深さを見る。見つからないときは確認自体を諦めない
-sample="$(find "$VAULT" -maxdepth 3 -name '*.md' -print 2>/dev/null | head -1)"
-if [ -z "$sample" ]; then
-  abort "取り込み元に md が1つも見当たりません（フォルダを読めていない可能性）: $VAULT"
-fi
-if ! head -c 1 "$sample" >/dev/null 2>&1; then
-  abort "取り込み元の md を読めません。システム設定 > プライバシーとセキュリティ > フルディスクアクセス に /bin/bash を追加してください（docs/daily-import.md §9）"
-fi
-brctl download "$VAULT" >/dev/null 2>&1 ||
-  log "警告 brctl download が失敗しました（未同期のファイルがあるかもしれません）"
+while IFS= read -r VAULT; do
+  [ -n "$VAULT" ] || continue
+  [ -d "$VAULT" ] || abort "取り込み元が見つかりません: $VAULT"
+  log "取り込み元: $VAULT"
+
+  # 中身を1バイト読めるか確かめる。
+  # iCloud Drive は TCC の保護下にあり、フォルダの一覧は取れても**ファイルの中身は読めない**
+  # ことがある（launchd 配下の bash にフルディスクアクセスが無い場合）。
+  # ここで気づかないと「毎晩 全件失敗」を静かに繰り返す
+  # md はフォルダの中にあるので深さを見る。見つからないときは確認自体を諦めない
+  sample="$(find "$VAULT" -maxdepth 3 -name '*.md' -print 2>/dev/null | head -1)"
+  if [ -z "$sample" ]; then
+    abort "取り込み元に md が1つも見当たりません（フォルダを読めていない可能性）: $VAULT"
+  fi
+  if ! head -c 1 "$sample" >/dev/null 2>&1; then
+    abort "取り込み元の md を読めません。システム設定 > プライバシーとセキュリティ > フルディスクアクセス に /bin/bash を追加してください（docs/daily-import.md §9）"
+  fi
+  brctl download "$VAULT" >/dev/null 2>&1 ||
+    log "警告 brctl download が失敗しました（未同期のファイルがあるかもしれません）: $VAULT"
+done <<EOF
+$VAULTS
+EOF
 
 # --- リモートに追いつく --------------------------------------------------
 
@@ -229,17 +237,16 @@ reference_slug="$(ls -1 content/pages | tail -1)"
 
 # --- 1 件ずつ取り込む ----------------------------------------------------
 
-while IFS= read -r md_file; do
+while IFS=$'\t' read -r md_file src_path app folder; do
   [ -n "$md_file" ] || continue
-  log "--- $md_file ---"
+  log "--- $md_file（$app）---"
 
   # 原文をリポジトリに取り込む。以降はリポジトリ内のコピーだけを見る
   # （claude に iCloud 配下へのアクセスを許可せずに済む）。
-  # 取り込み元のフォルダ構成（Q&A / テクニック / 知識）は docs/ 側にもそのまま写す
-  folder="$(dirname "$md_file")"
-  [ "$folder" = "." ] && folder=""
-  mkdir -p "docs/$folder"
-  if ! cp "$VAULT/$md_file" "docs/$md_file"; then
+  # 取り込み元のフォルダ構成（Q&A / テクニック / 知識）は docs/ 側にもそのまま写す。
+  # Blender 以外は md_file に接頭辞（AfterEffects/）が付いているので、docs/ 側でも別の枝になる
+  mkdir -p "$(dirname "docs/$md_file")"
+  if ! cp "$src_path" "docs/$md_file"; then
     log "失敗 $md_file: 原文をコピーできませんでした"
     failed=$((failed + 1)); continue
   fi
@@ -249,7 +256,7 @@ while IFS= read -r md_file; do
   # 数時間後に手で再実行したら全部1回で通った。一晩の中で1回だけ間を置いて
   # 再試行すれば、同じ失敗を翌晩まで持ち越さずに済む
   prompt="$(render scripts/import/classify-prompt.md \
-    MD_FILE "$md_file" FOLDER "${folder:-（フォルダ無し）}")"
+    MD_FILE "$md_file" FOLDER "${folder:-（フォルダ無し）}" APP "$app")"
   classify_ok=0
   for attempt in 1 2; do
     if run_claude "$TMP_DIR/classify.json" "$CLASSIFY_TIMEOUT" \
@@ -386,7 +393,7 @@ EOF
   log "作成 ${title}（content/pages/${slug}/）"
   created=$((created + 1))
   reference_slug="$slug"
-done < <(echo "$pending_json" | jq -r '.[].file')
+done < <(echo "$pending_json" | jq -r '.[] | [.file, .path, .app, .folder] | @tsv')
 
 # --- まとめて検証して push ----------------------------------------------
 

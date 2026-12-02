@@ -16,7 +16,7 @@ import path from 'node:path';
 import {
   META_FILENAME,
   PAGES_DIR,
-  VAULT_DIR,
+  VAULTS,
   VAULT_IGNORED_DIRS,
   VAULT_INDEX_SUFFIX,
 } from './paths';
@@ -28,6 +28,10 @@ export type PendingNote = {
   file: string;
   /** Obsidian 側の絶対パス */
   path: string;
+  /** どのアプリの vault か（ラベルレジストリの第一階層） */
+  app: string;
+  /** vault の中のフォルダ（`Q&A` など）。直下なら空 */
+  folder: string;
   mtimeMs: number;
   size: number;
 };
@@ -62,11 +66,13 @@ function importedFiles(): Set<string> {
 }
 
 export function findPending(ignoreSkipped = false): PendingNote[] {
-  if (!fs.existsSync(VAULT_DIR)) {
-    throw new Error(
-      `取り込み元が見つかりません: ${VAULT_DIR}\n` +
-        'iCloud の同期が未完了か、NOTE001_VAULT_DIR の指定が違います',
-    );
+  for (const vault of VAULTS) {
+    if (!fs.existsSync(vault.dir)) {
+      throw new Error(
+        `取り込み元が見つかりません: ${vault.dir}\n` +
+          'iCloud の同期が未完了か、NOTE001_VAULT_DIR / NOTE001_VAULT_AE_DIR の指定が違います',
+      );
+    }
   }
 
   const imported = importedFiles();
@@ -75,14 +81,14 @@ export function findPending(ignoreSkipped = false): PendingNote[] {
 
   // フォルダ（Q&A / テクニック / 知識）の中まで見る。
   // 新しいフォルダが増えても、こちらを直さずに拾えるようにする
-  const walk = (dir: string): void => {
+  const walk = (vault: (typeof VAULTS)[number], dir: string): void => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       if (entry.name.startsWith('.')) continue;
       const full = path.join(dir, entry.name);
 
       if (entry.isDirectory()) {
         if (VAULT_IGNORED_DIRS.has(entry.name)) continue;
-        walk(full);
+        walk(vault, full);
         continue;
       }
 
@@ -90,7 +96,8 @@ export function findPending(ignoreSkipped = false): PendingNote[] {
       if (!entry.name.endsWith('.md')) continue;
       if (entry.name.endsWith(VAULT_INDEX_SUFFIX)) continue;
 
-      const relative = path.relative(VAULT_DIR, full);
+      const inVault = path.relative(vault.dir, full);
+      const relative = vault.keyPrefix + inVault;
       if (imported.has(key(relative))) continue;
 
       const stat = fs.statSync(full);
@@ -99,11 +106,19 @@ export function findPending(ignoreSkipped = false): PendingNote[] {
       const skipped = state.skipped[relative] ?? state.skipped[key(relative)];
       if (!ignoreSkipped && skipped !== undefined && skipped.mtimeMs === stat.mtimeMs) continue;
 
-      notes.push({ file: relative, path: full, mtimeMs: stat.mtimeMs, size: stat.size });
+      const folder = path.dirname(inVault);
+      notes.push({
+        file: relative,
+        path: full,
+        app: vault.app,
+        folder: folder === '.' ? '' : folder,
+        mtimeMs: stat.mtimeMs,
+        size: stat.size,
+      });
     }
   };
 
-  walk(VAULT_DIR);
+  for (const vault of VAULTS) walk(vault, vault.dir);
 
   // 古いものから。作られた順に取り込むほうが、一覧の並びが自然になる
   notes.sort((a, b) => a.mtimeMs - b.mtimeMs);
@@ -118,7 +133,7 @@ function main(): void {
   // 取り込み元のパスを 1 箇所（paths.ts）に閉じ込めるための出口。
   // シェル側がこれを呼ぶので、同じパスを二重に書かずに済む
   if (argv.includes('--vault')) {
-    console.log(VAULT_DIR);
+    for (const vault of VAULTS) console.log(vault.dir);
     return;
   }
 

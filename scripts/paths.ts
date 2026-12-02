@@ -18,13 +18,49 @@ export const HTML_FILENAME = 'index.html';
 
 // --- 夜間取り込み（docs/daily-import.md） ---
 
+const OBSIDIAN_ROOT = path.join(
+  os.homedir(),
+  'Library/Mobile Documents/iCloud~md~obsidian/Documents/yuki_1',
+);
+
+export type Vault = {
+  /** ラベルレジストリの第一階層（アプリ名）。分類はこのアプリの中で行う */
+  app: string;
+  /** Obsidian 側の絶対パス */
+  dir: string;
+  /**
+   * `source.file`（ページ化済み判定の鍵）と docs/ への写し先の接頭辞。
+   * Blender は導入時から接頭辞なしで運用してきたので、既存の source.file を壊さないよう空のまま。
+   * 他のアプリは `<フォルダ名>/` を付け、Q&A/Q&A_xxx.md 同士が衝突しないようにする
+   */
+  keyPrefix: string;
+};
+
 /** 取り込み元の Obsidian フォルダ。launchd から環境変数で差し替えられる */
-export const VAULT_DIR =
-  process.env.NOTE001_VAULT_DIR ??
-  path.join(
-    os.homedir(),
-    'Library/Mobile Documents/iCloud~md~obsidian/Documents/yuki_1/Blender',
-  );
+export const VAULTS: Vault[] = [
+  {
+    app: 'Blender',
+    dir: process.env.NOTE001_VAULT_DIR ?? path.join(OBSIDIAN_ROOT, 'Blender'),
+    keyPrefix: '',
+  },
+  {
+    app: 'After Effects',
+    dir: process.env.NOTE001_VAULT_AE_DIR ?? path.join(OBSIDIAN_ROOT, 'AfterEffects'),
+    keyPrefix: 'AfterEffects/',
+  },
+];
+
+/** 取り込みキー（`source.file`）から Obsidian 側の実ファイルを引く */
+export function resolveVaultFile(key: string): string | undefined {
+  // 接頭辞付きの vault を先に当てる（接頭辞なしの vault は何にでも当たるため最後）
+  const ordered = [...VAULTS].sort((a, b) => b.keyPrefix.length - a.keyPrefix.length);
+  for (const vault of ordered) {
+    if (vault.keyPrefix === '' || key.startsWith(vault.keyPrefix)) {
+      return path.join(vault.dir, key.slice(vault.keyPrefix.length));
+    }
+  }
+  return undefined;
+}
 
 /**
  * 取り込み元の中のフォルダ（`Q&A` / `テクニック` / `知識`）。

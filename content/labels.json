@@ -167,6 +167,21 @@
       ]
     },
     {
+      "path": "After Effects/Q&A",
+      "section": false,
+      "description": "疑問とその答えの形で書かれた After Effects のページ。作業中に詰まった点の記録。Obsidian の Q&A フォルダ（Q&A_）に対応する。公式ドキュメントのセクションではないのでメインラベルにはできない（サブラベル専用）"
+    },
+    {
+      "path": "After Effects/テクニック",
+      "section": false,
+      "description": "手順・ワークフロー・効率化のテクニックとして書かれた After Effects のページ。Obsidian の テクニック フォルダ（TIPS_）に対応する。公式ドキュメントのセクションではないのでメインラベルにはできない（サブラベル専用）"
+    },
+    {
+      "path": "After Effects/知識",
+      "section": false,
+      "description": "仕組み・概念・用語など「理解」にあたる After Effects のページ。Obsidian の 知識 フォルダ（KNOW_）に対応する。公式ドキュメントのセクションではないのでメインラベルにはできない（サブラベル専用）"
+    },
+    {
       "path": "After Effects/インターフェース",
       "description": "ワークスペース、パネル、ビューア、ショートカット（元のサイドバー項目「始める」）"
     },

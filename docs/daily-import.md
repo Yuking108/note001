@@ -4,7 +4,16 @@ Obsidian に増えたノートを、毎日 0:10 に自動でページ化して p
 設計書 §8 の取り込み工程を、人の手を介さずに回す版。
 **Q&A に限らない**（手順メモ・調査メモ・早見表も対象。§3 を参照）。
 
-- 対象: `~/Library/Mobile Documents/iCloud~md~obsidian/Documents/yuki_1/Blender/` 配下の md（**フォルダの中まで再帰的に見る**）
+- 対象: `~/Library/Mobile Documents/iCloud~md~obsidian/Documents/yuki_1/` の次の2つの vault 配下の md（**フォルダの中まで再帰的に見る**）
+
+  | vault | アプリ | `source.file` の形 | `docs/` の写し先 |
+  |---|---|---|---|
+  | `Blender/` | Blender | `Q&A/Q&A_xxx.md`（接頭辞なし） | `docs/Q&A/…` |
+  | `AfterEffects/` | After Effects | `AfterEffects/Q&A/Q&A_xxx.md` | `docs/AfterEffects/Q&A/…` |
+
+  アプリは vault で決まり、分類は**そのアプリのラベルの中だけ**で行う。vault を足すときは `scripts/paths.ts` の `VAULTS` に1行足し、
+  `<アプリ>/Q&A` / `テクニック` / `知識` の3ラベルを `labels.json` に作る。接頭辞を付けるのは、vault 間で `Q&A/Q&A_xxx.md` が衝突しないようにするため
+  （Blender は導入時から接頭辞なしなので、既存の `source.file` を壊さないよう空のまま）
 - 除外: `*まとめ.md`（各フォルダの索引）/ `assets/`・`.obsidian/`・`.trash/`
 - 原文は取り込み元のフォルダ構成のまま `docs/` に写す（`docs/Q&A/Q&A_xxx.md`）
 - 実行: launchd（`com.yuking108.note001.daily-import`）
@@ -59,9 +68,9 @@ tags と並ぶ強い手掛かりとして扱う。
 
 | フォルダ | 中身 | 対応するサブラベル | noteKind の目安 |
 |---|---|---|---|
-| `Q&A/` | 疑問とその答え（`Q&A_`） | `Blender/Q&A` | `qa` |
-| `テクニック/` | 手順・ワークフロー・効率化（`TIPS_`） | `Blender/テクニック` | `howto` |
-| `知識/` | 仕組み・概念・用語など「理解」（`KNOW_`） | `Blender/知識` | `research` / `reference` |
+| `Q&A/` | 疑問とその答え（`Q&A_`） | `<アプリ>/Q&A`（`Blender/Q&A` など） | `qa` |
+| `テクニック/` | 手順・ワークフロー・効率化（`TIPS_`） | `<アプリ>/テクニック` | `howto` |
+| `知識/` | 仕組み・概念・用語など「理解」（`KNOW_`） | `<アプリ>/知識` | `research` / `reference` |
 
 この3つのサブラベルは**互いに排他**（1ページに1つだけ）。メインラベルは従来通り**題材**で決める
 （テクニックだから、知識だから、で変わらない）。フォルダが増えても取り込みは動くが、
@@ -147,7 +156,8 @@ npm run import -- --all          # 見送り台帳を無視
 
 | 変数 | 既定 | 用途 |
 |---|---|---|
-| `NOTE001_VAULT_DIR` | iCloud の Blender フォルダ | 取り込み元 |
+| `NOTE001_VAULT_DIR` | iCloud の Blender フォルダ | Blender の取り込み元 |
+| `NOTE001_VAULT_AE_DIR` | iCloud の AfterEffects フォルダ | After Effects の取り込み元 |
 | `NOTE001_MODEL` | `opus` | 分類と執筆に使うモデル |
 | `NOTE001_MAX_USD` | `4` | 1回の claude 呼び出しの上限 |
 | `NOTE001_CLASSIFY_TIMEOUT` | `600` | 分類の制限時間（秒） |

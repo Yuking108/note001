@@ -376,7 +376,7 @@ npm run new -- --title "ベベル後の編集が大変な問題" --main "Blender
 
 ### 8.4 夜間の自動取り込み
 
-Obsidian（`iCloud~md~obsidian/.../Blender/` の `Q&A` / `テクニック` / `知識`）に増えた md は、毎日 0:10 に launchd が
+Obsidian（`iCloud~md~obsidian/.../Blender/` と `.../AfterEffects/` の `Q&A` / `テクニック` / `知識`）に増えた md は、毎日 0:10 に launchd が
 `scripts/import-daily.sh` を呼び、上の手順 1〜6 を無人で回して push する。詳細は **docs/daily-import.md**。
 
 手順4（本人がラベルを確定する）だけは無人化できないため、自動実行では次のように代替している。
